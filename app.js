@@ -589,9 +589,10 @@ function renderHourlyChart(hourly) {
     const ctx = canvas.getContext('2d');
     if (yieldChartInstance) yieldChartInstance.destroy();
 
-    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-    gradient.addColorStop(0, 'rgba(13, 148, 136, 0.35)');
-    gradient.addColorStop(1, 'rgba(13, 148, 136, 0.02)');
+    const gradient = ctx.createLinearGradient(0, 0, 0, 290);
+    gradient.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+    gradient.addColorStop(0.65, 'rgba(13, 148, 136, 0.14)');
+    gradient.addColorStop(1, 'rgba(13, 148, 136, 0.01)');
 
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
@@ -600,14 +601,16 @@ function renderHourlyChart(hourly) {
             datasets: [{
                 label: 'Predicted Energy (kWh)',
                 data: hourly.map(row => row.predicted_energy_kwh),
-                borderColor: '#0d9488',
+                borderColor: '#d97706',
                 backgroundColor: gradient,
                 borderWidth: 3,
                 fill: true,
-                tension: 0.35,
-                pointRadius: 2.5,
-                pointHoverRadius: 5,
-                pointBackgroundColor: '#0f766e'
+                tension: 0.38,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                pointBackgroundColor: '#0f766e',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 1.5
             }]
         },
         options: {
