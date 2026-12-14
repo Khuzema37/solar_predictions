@@ -15,14 +15,17 @@
         "day_cos"
     ],
     "target": "estimated_energy_kwh",
-    "training_period": "2020-2023",
-    "validation_period": "2024",
-    "testing_period": "2025",
+    "split_strategy": "random_80_20",
+    "random_state": 42,
+    "train_records": 37877,
+    "validation_records": 4209,
+    "test_records": 10522,
+    "dataset_period": "2020-2025",
     "model_type": "XGBoost",
     "target_type": "physics_simulated",
-    "best_iteration": 998,
+    "best_iteration": 999,
     "inverter_kw": 5.0,
-    "mae": 0.0035004804267421623,
-    "rmse": 0.006814905337143634,
-    "r2": 0.9999643786166873
+    "mae": 0.0033309018970770357,
+    "rmse": 0.006224000108540293,
+    "r2": 0.9999696367163696
 }

@@ -1,20 +1,190 @@
-// Set to your deployed FastAPI URL when the frontend is hosted separately.
-// For local testing with FastAPI serving the frontend, leave this empty.
+// ==========================================
+// SOLAR ENERGY FORECAST & SMART ADVISOR
+// ==========================================
+
 const API_BASE = window.SOLAR_API_BASE || '';
 let yieldChartInstance = null;
+
 const byId = id => document.getElementById(id);
 const setText = (id, value) => {
-    const element = byId(id);
-    if (element) element.textContent = value;
+    const el = byId(id);
+    if (el) el.textContent = value;
 };
 const fmt = (n, digits = 2) => Number(n).toFixed(digits);
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
+
+// ------------------------------------------
+// 1. LOCAL DATABASE (IndexedDB + Fallback)
+// ------------------------------------------
+const SolarLocalDB = (() => {
+    const DB_NAME = 'SolarForecastLocalDB';
+    const DB_VERSION = 1;
+    const PROFILE_STORE = 'system_profile';
+    const HISTORY_STORE = 'predictions';
+    const LS_PROFILE_KEY = 'solar_local_profile_v1';
+    const LS_HISTORY_KEY = 'solar_local_history_v1';
+
+    let dbPromise = null;
+
+    function openDB() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve, reject) => {
+            if (!('indexedDB' in window)) {
+                reject(new Error('IndexedDB unavailable'));
+                return;
+            }
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = event => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains(PROFILE_STORE)) {
+                    db.createObjectStore(PROFILE_STORE, { keyPath: 'id' });
+                }
+                if (!db.objectStoreNames.contains(HISTORY_STORE)) {
+                    const store = db.createObjectStore(HISTORY_STORE, { keyPath: 'id', autoIncrement: true });
+                    store.createIndex('createdAt', 'createdAt', { unique: false });
+                    store.createIndex('date', 'date', { unique: false });
+                }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+        });
+        return dbPromise;
+    }
+
+    async function saveProfile(profile) {
+        const record = { id: 'default', ...profile, updatedAt: new Date().toISOString() };
+        try {
+            const db = await openDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(PROFILE_STORE, 'readwrite');
+                tx.objectStore(PROFILE_STORE).put(record);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        } catch (_) {
+            localStorage.setItem(LS_PROFILE_KEY, JSON.stringify(record));
+        }
+        return record;
+    }
+
+    async function getProfile() {
+        try {
+            const db = await openDB();
+            return await new Promise((resolve, reject) => {
+                const tx = db.transaction(PROFILE_STORE, 'readonly');
+                const req = tx.objectStore(PROFILE_STORE).get('default');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => reject(req.error);
+            });
+        } catch (_) {
+            try {
+                const raw = localStorage.getItem(LS_PROFILE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch {
+                return null;
+            }
+        }
+    }
+
+    async function addPrediction(entry) {
+        const record = { ...entry, createdAt: new Date().toISOString() };
+        try {
+            const db = await openDB();
+            const id = await new Promise((resolve, reject) => {
+                const tx = db.transaction(HISTORY_STORE, 'readwrite');
+                const req = tx.objectStore(HISTORY_STORE).add(record);
+                req.onsuccess = () => resolve(req.result);
+                tx.onerror = () => reject(tx.error);
+            });
+            return { ...record, id };
+        } catch (_) {
+            const list = JSON.parse(localStorage.getItem(LS_HISTORY_KEY) || '[]');
+            const id = Date.now();
+            const saved = { ...record, id };
+            list.unshift(saved);
+            localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
+            return saved;
+        }
+    }
+
+    async function getPredictions() {
+        try {
+            const db = await openDB();
+            const items = await new Promise((resolve, reject) => {
+                const tx = db.transaction(HISTORY_STORE, 'readonly');
+                const req = tx.objectStore(HISTORY_STORE).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+            return items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        } catch (_) {
+            try {
+                return JSON.parse(localStorage.getItem(LS_HISTORY_KEY) || '[]');
+            } catch {
+                return [];
+            }
+        }
+    }
+
+    async function deletePrediction(id) {
+        try {
+            const db = await openDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(HISTORY_STORE, 'readwrite');
+                tx.objectStore(HISTORY_STORE).delete(id);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        } catch (_) {
+            const list = JSON.parse(localStorage.getItem(LS_HISTORY_KEY) || '[]');
+            localStorage.setItem(LS_HISTORY_KEY, JSON.stringify(list.filter(item => item.id !== id)));
+        }
+    }
+
+    async function clearPredictions() {
+        try {
+            const db = await openDB();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction(HISTORY_STORE, 'readwrite');
+                tx.objectStore(HISTORY_STORE).clear();
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        } catch (_) {
+            localStorage.removeItem(LS_HISTORY_KEY);
+        }
+    }
+
+    return { saveProfile, getProfile, addPrediction, getPredictions, deletePrediction, clearPredictions };
+})();
+
+// ------------------------------------------
+// 2. WEATHER & DATE HELPERS
+// ------------------------------------------
+const WEATHER_VARIABLES = [
+    'temperature_2m', 'relative_humidity_2m', 'cloud_cover',
+    'shortwave_radiation', 'direct_normal_irradiance', 'diffuse_radiation',
+    'global_tilted_irradiance', 'wind_speed_10m', 'precipitation'
+];
+
+let forecastBundle = null;
+let forecastBundles = {};
+let forecastLoadPromise = null;
+let selectedForecastDate = null;
+let latestPrediction = null;
+let predictionRequestVersion = 0;
 
 function weatherDescription(code) {
     if (code === 0) return ['Clear sky', '☀️'];
     if ([1, 2].includes(code)) return ['Partly cloudy', '⛅'];
     if (code === 3) return ['Overcast', '☁️'];
-    if (code >= 45 && code <= 48) return ['Fog', '🌫️'];
-    if (code >= 51 && code <= 67) return ['Rain', '🌧️'];
+    if (code >= 45 && code <= 48) return ['Foggy', '🌫️'];
+    if (code >= 51 && code <= 67) return ['Rainy', '🌧️'];
     if (code >= 95) return ['Thunderstorm', '⛈️'];
     return ['Forecast available', '🌤️'];
 }
@@ -26,72 +196,6 @@ function updateOutlook(data) {
     setText('weather_icon', icon);
     setText('temp_display', `${fmt(data.max_temperature_c, 1)} °C`);
     setText('precip_display', `${fmt(data.precipitation_mm, 1)} mm`);
-}
-
-const WEATHER_VARIABLES = [
-    'temperature_2m', 'relative_humidity_2m', 'cloud_cover',
-    'shortwave_radiation', 'direct_normal_irradiance', 'diffuse_radiation',
-    'global_tilted_irradiance', 'wind_speed_10m', 'precipitation'
-];
-
-let forecastBundle = null; // Selected day's weather bundle.
-let forecastBundles = {}; // Three daily bundles fetched together on page load.
-let forecastLoadPromise = null;
-let selectedForecastDate = null;
-const resetAnimationTimers = new WeakMap();
-
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-async function fetchWithRetry(url, options = {}, label = 'Weather request') {
-    const maxAttempts = 3;
-    let lastError;
-
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-        try {
-            const response = await fetch(url, { ...options, signal: controller.signal });
-            clearTimeout(timeoutId);
-
-            if (response.ok) return response;
-
-            const retryable = response.status === 429 ||
-                [500, 502, 503, 504].includes(response.status);
-
-            if (!retryable || attempt === maxAttempts) {
-                let detail = '';
-                try {
-                    const body = await response.clone().json();
-                    detail = body.detail || body.reason || body.message || '';
-                } catch (_) {}
-                throw new Error(detail || `${label} failed (HTTP ${response.status}).`);
-            }
-
-            // Respect Retry-After when supplied; otherwise use bounded backoff.
-            const retryAfter = Number(response.headers.get('Retry-After'));
-            const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-                ? Math.min(retryAfter * 1000, 20000)
-                : (response.status === 429 ? 10000 : attempt * 2000);
-
-            console.warn(`${label}: HTTP ${response.status}; retrying in ${Math.round(waitMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts}).`);
-            await sleep(waitMs);
-        } catch (error) {
-            clearTimeout(timeoutId);
-            lastError = error.name === 'AbortError'
-                ? new Error(`${label} timed out after 15 seconds.`)
-                : error;
-
-            const isHttpFinal = /HTTP \d+/.test(lastError.message);
-            if (isHttpFinal || attempt === maxAttempts) throw lastError;
-
-            const waitMs = attempt * 2000;
-            console.warn(`${label}: ${lastError.message}; retrying in ${waitMs / 1000}s (attempt ${attempt + 1}/${maxAttempts}).`);
-            await sleep(waitMs);
-        }
-    }
-
-    throw lastError || new Error(`${label} failed after ${maxAttempts} attempts.`);
 }
 
 function dateInPakistan(date = new Date()) {
@@ -108,37 +212,59 @@ function addDaysToDate(dateString, days) {
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
-function tomorrowInPakistan() {
-    return addDaysToDate(dateInPakistan(), 1);
+function todayInPakistan() {
+    return dateInPakistan();
 }
 
 function forecastDateForOffset(offset) {
-    return addDaysToDate(dateInPakistan(), offset);
+    return addDaysToDate(todayInPakistan(), offset);
 }
 
-function splitThreeDayForecast(payload, startDate) {
-    if (!payload.hourly || !Array.isArray(payload.hourly.time) || !payload.daily) {
-        throw new Error('Open-Meteo returned an incomplete three-day forecast.');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function fetchWithRetry(url, options = {}, label = 'Weather request') {
+    const maxAttempts = 3;
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(url, { ...options, signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (response.ok) return response;
+            const retryable = response.status === 429 || [500, 502, 503, 504].includes(response.status);
+            if (!retryable || attempt === maxAttempts) {
+                throw new Error(`${label} failed (HTTP ${response.status}).`);
+            }
+            await sleep(attempt * 2000);
+        } catch (error) {
+            clearTimeout(timeoutId);
+            lastError = error.name === 'AbortError' ? new Error(`${label} timed out.`) : error;
+            if (attempt === maxAttempts) throw lastError;
+            await sleep(attempt * 2000);
+        }
     }
-    const expectedHours = 72;
+    throw lastError;
+}
+
+function splitFourDayForecast(payload, startDate) {
+    if (!payload.hourly || !Array.isArray(payload.hourly.time) || !payload.daily) {
+        throw new Error('Open-Meteo returned an incomplete 4-day forecast.');
+    }
+    const numDays = 4;
+    const expectedHours = 24 * numDays;
     if (payload.hourly.time.length !== expectedHours) {
-        throw new Error(`Expected 72 hourly weather records for three days; received ${payload.hourly.time.length}.`);
+        throw new Error(`Expected ${expectedHours} hourly records; received ${payload.hourly.time.length}.`);
     }
     for (const name of WEATHER_VARIABLES) {
         if (!Array.isArray(payload.hourly[name]) || payload.hourly[name].length !== expectedHours ||
-            payload.hourly[name].some(value => value === null || !Number.isFinite(Number(value)))) {
-            throw new Error(`Three-day forecast is incomplete. Missing or invalid hourly data: ${name}`);
-        }
-    }
-    for (const field of ['temperature_2m_max', 'precipitation_sum', 'weather_code']) {
-        if (!Array.isArray(payload.daily[field]) || payload.daily[field].length < 3 ||
-            payload.daily[field].slice(0, 3).some(value => value === null || !Number.isFinite(Number(value)))) {
-            throw new Error(`Forecast is missing valid three-day data: ${field}`);
+            payload.hourly[name].some(v => v === null || !Number.isFinite(Number(v)))) {
+            throw new Error(`Incomplete hourly weather data: ${name}`);
         }
     }
 
     const bundles = {};
-    for (let dayIndex = 0; dayIndex < 3; dayIndex++) {
+    for (let dayIndex = 0; dayIndex < numDays; dayIndex++) {
         const date = addDaysToDate(startDate, dayIndex);
         const from = dayIndex * 24;
         const to = from + 24;
@@ -146,59 +272,40 @@ function splitThreeDayForecast(payload, startDate) {
         for (const [key, values] of Object.entries(payload.hourly)) {
             hourly[key] = values.slice(from, to);
         }
-        if (hourly.time.length !== 24 || hourly.time.some(value => !String(value).startsWith(date))) {
-            throw new Error(`Hourly timestamps do not match forecast date ${date}.`);
-        }
         const daily = {};
-        for (const [key, values] of Object.entries(payload.daily)) daily[key] = [values[dayIndex]];
+        for (const [key, values] of Object.entries(payload.daily)) {
+            daily[key] = [values[dayIndex]];
+        }
         bundles[date] = { date, hourly, daily };
     }
     return bundles;
 }
 
 async function fetchWeatherBundles() {
-    const startDate = tomorrowInPakistan();
+    const startDate = todayInPakistan();
     const endDate = forecastDateForOffset(3);
-
-    // Browser-side weather configuration. Keep these defaults synchronized with
-    // main.py (LATITUDE, LONGITUDE, TZ, TILT and AZIMUTH). This deliberately
-    // avoids calling Render /api/system while the free service is waking up.
-    const weatherConfig = {
+    const params = new URLSearchParams({
         latitude: 29.3956,
         longitude: 71.6836,
-        timezone: 'Asia/Karachi',
-        tilt: 30,
-        azimuth: 0
-    };
-
-    const params = new URLSearchParams({
-        latitude: weatherConfig.latitude,
-        longitude: weatherConfig.longitude,
         hourly: WEATHER_VARIABLES.join(','),
         daily: 'temperature_2m_max,precipitation_sum,weather_code',
-        timezone: weatherConfig.timezone,
-        tilt: weatherConfig.tilt,
-        azimuth: weatherConfig.azimuth,
+        timezone: 'Asia/Karachi',
+        tilt: 30,
+        azimuth: 0,
         start_date: startDate,
         end_date: endDate
     });
-    const response = await fetchWithRetry(`https://api.open-meteo.com/v1/forecast?${params}`, {}, 'Open-Meteo three-day forecast request');
+    const response = await fetchWithRetry(`https://api.open-meteo.com/v1/forecast?${params}`, {}, 'Open-Meteo 4-day forecast');
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.error) throw new Error(payload.reason || `Open-Meteo error ${response.status}`);
-    return splitThreeDayForecast(payload, startDate);
-}
-
-function outlookFromBundle(bundle) {
-    return {
-        max_temperature_c: Number(bundle.daily.temperature_2m_max[0]),
-        precipitation_mm: Number(bundle.daily.precipitation_sum[0]),
-        weather_code: Number(bundle.daily.weather_code[0])
-    };
+    return splitFourDayForecast(payload, startDate);
 }
 
 function ensureForecastBundles() {
-    const tomorrow = tomorrowInPakistan();
-    if (forecastBundles[tomorrow] && forecastBundles[forecastDateForOffset(3)]) return Promise.resolve(forecastBundles);
+    const today = todayInPakistan();
+    if (forecastBundles[today] && forecastBundles[forecastDateForOffset(3)]) {
+        return Promise.resolve(forecastBundles);
+    }
     if (!forecastLoadPromise) {
         forecastLoadPromise = fetchWeatherBundles()
             .then(bundles => {
@@ -210,32 +317,35 @@ function ensureForecastBundles() {
     return forecastLoadPromise;
 }
 
+function outlookFromBundle(bundle) {
+    return {
+        max_temperature_c: Number(bundle.daily.temperature_2m_max[0]),
+        precipitation_mm: Number(bundle.daily.precipitation_sum[0]),
+        weather_code: Number(bundle.daily.weather_code[0])
+    };
+}
+
 function updateForecastDayLabels() {
     const select = byId('forecastDaySelect');
     if (!select) return;
-    const labels = ['Tomorrow', 'Day after tomorrow', 'In two days'];
-    const dates = [1, 2, 3].map(offset => forecastDateForOffset(offset));
-
-    // Rebuild the options instead of assuming the HTML already contains three.
+    const labels = ['Today', 'Tomorrow', 'Day after tomorrow', 'In 3 days'];
+    const dates = [0, 1, 2, 3].map(offset => forecastDateForOffset(offset));
     select.replaceChildren();
-    dates.forEach((date, index) => {
+    dates.forEach((date, idx) => {
         const option = document.createElement('option');
         option.value = date;
-        option.textContent = `${labels[index]} (${date})`;
+        option.textContent = `${labels[idx]} (${date})`;
         select.appendChild(option);
     });
-
-    const preferredDate = selectedForecastDate && forecastBundles[selectedForecastDate]
-        ? selectedForecastDate
-        : dates[0];
-    select.value = preferredDate;
+    const preferred = selectedForecastDate && forecastBundles[selectedForecastDate] ? selectedForecastDate : dates[0];
+    select.value = preferred;
     select.disabled = false;
 }
 
 function selectForecastDay(date) {
     const bundle = forecastBundles[date];
     if (!bundle) {
-        setText('weather_description', 'Selected day forecast unavailable');
+        setText('weather_description', 'Forecast unavailable');
         setText('weather_icon', '⚠️');
         return;
     }
@@ -243,309 +353,574 @@ function selectForecastDay(date) {
     forecastBundle = bundle;
     updateOutlook(outlookFromBundle(bundle));
     setText('weather_forecast_date', date);
-    const outlookHeading = byId('weatherOutlookHeading');
-    if (outlookHeading) outlookHeading.textContent = date === forecastDateForOffset(1) ? 'Tomorrow’s Outlook' : `Forecast for ${date}`;
-    const buttonLabel = byId('predictButton')?.querySelector('span');
-    if (buttonLabel) buttonLabel.textContent = `Predict ${date === forecastDateForOffset(1) ? "Tomorrow's" : date === forecastDateForOffset(2) ? "Day 2's" : "Day 3's"} Generation`;
+    const labelMap = {
+        [forecastDateForOffset(0)]: "Today's Outlook",
+        [forecastDateForOffset(1)]: "Tomorrow's Outlook"
+    };
+    setText('weatherOutlookHeading', labelMap[date] || `Outlook (${date})`);
 }
 
-async function loadWeatherOnPageOpen() {
-    const description = byId('weather_description');
-    const icon = byId('weather_icon');
-    const retryButton = byId('retryWeatherButton');
-    setText('weather_description', 'Loading three-day forecast...');
-    setText('weather_icon', '⏳');
-    if (retryButton) retryButton.classList.add('hidden');
-    try {
-        await ensureForecastBundles();
-        updateForecastDayLabels();
-        const select = byId('forecastDaySelect');
-        const initialDate = select?.value || forecastDateForOffset(1);
-        selectForecastDay(initialDate);
-        if (retryButton) retryButton.classList.add('hidden');
-    } catch (error) {
-        forecastBundles = {};
-        forecastBundle = null;
-        if (description) description.textContent = 'Forecast temporarily unavailable';
-        if (icon) icon.textContent = '⚠️';
-        if (retryButton) retryButton.classList.remove('hidden');
-        console.error('Unable to load three-day weather forecast:', error);
+// ------------------------------------------
+// 3. PREDICTION ANALYSIS & PEAK WINDOWS
+// ------------------------------------------
+function analyzeHourlyPrediction(hourly, capacityKwp) {
+    const valid = hourly.map(row => ({
+        time: row.time,
+        energy: Math.max(0, Number(row.predicted_energy_kwh) || 0),
+        irradiance: Math.max(0, Number(row.irradiance_w_m2) || 0),
+        cloud: Number(row.cloud_cover_pct),
+        temp: Number(row.temperature_c)
+    }));
+
+    const peak = valid.reduce((best, r) => (r.energy > best.energy ? r : best), valid[0]);
+    const peakHour = peak.energy > 0 ? peak.time.slice(11, 16) : 'None';
+
+    let bestStart = 0;
+    let bestWindowTotal = -1;
+    const windowSize = 3;
+    for (let i = 0; i <= valid.length - windowSize; i++) {
+        const total = valid.slice(i, i + windowSize).reduce((s, r) => s + r.energy, 0);
+        if (total > bestWindowTotal) {
+            bestWindowTotal = total;
+            bestStart = i;
+        }
+    }
+    const windowStart = valid[bestStart].time.slice(11, 16);
+    const lastHour = Number(valid[bestStart + windowSize - 1].time.slice(11, 13));
+    const windowEnd = `${String((lastHour + 1) % 24).padStart(2, '0')}:00`;
+    const peakWindow = `${windowStart}–${windowEnd}`;
+
+    const daylight = valid.filter(r => r.irradiance >= 50);
+    const avgCloud = daylight.length
+        ? daylight.reduce((s, r) => s + (Number.isFinite(r.cloud) ? r.cloud : 0), 0) / daylight.length
+        : 0;
+
+    // Estimate clear-sky baseline for Bahawalpur (~4.6 peak sun hours * PR 0.85)
+    const expectedClearSkyKwh = capacityKwp * 4.55;
+    const totalKwh = valid.reduce((s, r) => s + r.energy, 0);
+    const reductionPct = expectedClearSkyKwh > 0
+        ? Math.max(0, ((expectedClearSkyKwh - totalKwh) / expectedClearSkyKwh) * 100)
+        : 0;
+
+    return {
+        peak,
+        peakHour,
+        peakWindow,
+        bestWindowTotal,
+        avgCloud,
+        expectedClearSkyKwh,
+        totalKwh,
+        reductionPct,
+        bestStartIndex: bestStart
+    };
+}
+
+// ------------------------------------------
+// 4. SMART NOTIFICATIONS & BROWSER ALERTS
+// ------------------------------------------
+function updateAlertButtonUI() {
+    const btn = byId('enableAlertsBtn');
+    const label = byId('enableAlertsLabel');
+    if (!btn || !label) return;
+    if (!('Notification' in window)) {
+        label.textContent = 'Alerts Unsupported';
+        btn.disabled = true;
+        return;
+    }
+    if (Notification.permission === 'granted') {
+        label.textContent = 'Desktop Alerts On';
+        btn.classList.remove('bg-teal-50', 'text-teal-800');
+        btn.classList.add('bg-emerald-100', 'text-emerald-900', 'border-emerald-300');
+    } else if (Notification.permission === 'denied') {
+        label.textContent = 'Alerts Blocked';
+    } else {
+        label.textContent = 'Enable Alerts';
     }
 }
 
+async function requestBrowserNotifications() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+        await Notification.requestPermission();
+    }
+    updateAlertButtonUI();
+}
+
+function sendDesktopNotification(title, body, tagKey) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const sentKey = `solar_notified_${tagKey}`;
+    if (sessionStorage.getItem(sentKey)) return;
+    try {
+        new Notification(title, { body, tag: tagKey });
+        sessionStorage.setItem(sentKey, '1');
+    } catch (_) {}
+}
+
+async function fetchPredictionForDate(date, capacity, inverter) {
+    const bundle = forecastBundles[date];
+    if (!bundle) return null;
+    const response = await fetch(`${API_BASE}/api/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            capacity_kwp: capacity,
+            inverter_kw: inverter,
+            date: bundle.date,
+            hourly: bundle.hourly,
+            daily: bundle.daily
+        })
+    });
+    if (!response.ok) return null;
+    return await response.json();
+}
+
+async function evaluateSmartNotifications(profile) {
+    const container = byId('notificationsContainer');
+    const badge = byId('alertBadgeCount');
+    const sysTag = byId('notificationSystemTag');
+    if (!container) return;
+
+    const capacity = Number(profile.capacityKwp);
+    const inverter = Number(profile.inverterKw);
+    const sysName = profile.systemName || 'My Solar System';
+    if (sysTag) sysTag.textContent = `${sysName} • ${fmt(capacity, 1)} kWp / ${fmt(inverter, 1)} kW`;
+
+    const todayDate = forecastDateForOffset(0);
+    const tomorrowDate = forecastDateForOffset(1);
+
+    try {
+        const [todayPred, tomorrowPred] = await Promise.all([
+            fetchPredictionForDate(todayDate, capacity, inverter),
+            fetchPredictionForDate(tomorrowDate, capacity, inverter)
+        ]);
+
+        const alerts = [];
+        let warningCount = 0;
+
+        if (todayPred && Array.isArray(todayPred.hourly)) {
+            const stats = analyzeHourlyPrediction(todayPred.hourly, capacity);
+            const isMajorDrop = stats.reductionPct >= 25 || stats.avgCloud >= 50 || Number(todayPred.outlook?.precipitation_mm) >= 2;
+            if (isMajorDrop) {
+                warningCount++;
+                alerts.push({
+                    type: 'alert-danger',
+                    icon: 'fa-triangle-exclamation',
+                    title: `Major Production Reduction Today (${todayDate})`,
+                    text: `Expected output is ${fmt(stats.totalKwh, 1)} kWh (${fmt(stats.reductionPct, 0)}% below clear-sky potential; ${fmt(stats.avgCloud, 0)}% daylight cloud cover). Heavy appliances: best window is ${stats.peakWindow} (${fmt(stats.bestWindowTotal / 3, 2)} kW avg).`
+                });
+                sendDesktopNotification(
+                    'Solar Alert: Major Drop Today',
+                    `Today's output is ~${fmt(stats.totalKwh, 1)} kWh (${fmt(stats.reductionPct, 0)}% drop). Best heavy-appliance hours: ${stats.peakWindow}.`,
+                    `drop-${todayDate}-${capacity}`
+                );
+            } else {
+                alerts.push({
+                    type: 'alert-success',
+                    icon: 'fa-sun',
+                    title: `Today's Peak Appliance Window (${todayDate})`,
+                    text: `Expected output: ${fmt(stats.totalKwh, 1)} kWh. Run heavy appliances (AC, water pump, washing machine) during ${stats.peakWindow} (peak hour ${stats.peakHour}, avg ${fmt(stats.bestWindowTotal / 3, 2)} kW).`
+                });
+            }
+        }
+
+        if (tomorrowPred && Array.isArray(tomorrowPred.hourly)) {
+            const stats = analyzeHourlyPrediction(tomorrowPred.hourly, capacity);
+            const todayKwh = todayPred ? Number(todayPred.total_daily_kwh) : null;
+            const dayOverDayDrop = todayKwh && todayKwh > 0
+                ? ((todayKwh - stats.totalKwh) / todayKwh) * 100
+                : 0;
+            const isMajorDrop = stats.reductionPct >= 25 || dayOverDayDrop >= 25 || stats.avgCloud >= 50 || Number(tomorrowPred.outlook?.precipitation_mm) >= 2;
+
+            if (isMajorDrop) {
+                warningCount++;
+                const dropReason = dayOverDayDrop >= 25
+                    ? `${fmt(dayOverDayDrop, 0)}% lower than today`
+                    : `${fmt(stats.reductionPct, 0)}% below clear-sky potential`;
+                alerts.push({
+                    type: 'alert-warning',
+                    icon: 'fa-cloud-bolt',
+                    title: `Major Production Reduction Tomorrow (${tomorrowDate})`,
+                    text: `Tomorrow's forecast is ${fmt(stats.totalKwh, 1)} kWh (${dropReason}; ${fmt(stats.avgCloud, 0)}% clouds). Schedule heavy appliances during peak window ${stats.peakWindow}.`
+                });
+                sendDesktopNotification(
+                    'Solar Alert: Major Drop Tomorrow',
+                    `Tomorrow (${tomorrowDate}) output is ~${fmt(stats.totalKwh, 1)} kWh (${dropReason}). Best heavy-appliance hours: ${stats.peakWindow}.`,
+                    `drop-${tomorrowDate}-${capacity}`
+                );
+            } else {
+                alerts.push({
+                    type: 'alert-info',
+                    icon: 'fa-plug-circle-bolt',
+                    title: `Tomorrow's Peak Appliance Window (${tomorrowDate})`,
+                    text: `Expected output: ${fmt(stats.totalKwh, 1)} kWh. Best hours for heavy appliances: ${stats.peakWindow} (peak hour ${stats.peakHour}, avg ${fmt(stats.bestWindowTotal / 3, 2)} kW).`
+                });
+            }
+        }
+
+        if (badge) {
+            if (warningCount > 0) {
+                badge.textContent = String(warningCount);
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        container.innerHTML = alerts.map(a => `
+            <div class="alert-card ${a.type}">
+                <i class="fa-solid ${a.icon} text-base mt-0.5 flex-shrink-0"></i>
+                <div class="text-xs sm:text-sm leading-relaxed">
+                    <p class="font-bold">${escapeHtml(a.title)}</p>
+                    <p class="opacity-90 mt-0.5">${escapeHtml(a.text)}</p>
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        console.error('Notification evaluation failed:', err);
+    }
+}
+
+// ------------------------------------------
+// 5. DASHBOARD RENDERING
+// ------------------------------------------
 function renderHourlyChart(hourly) {
-    const ctx = byId('hourlyYieldChart').getContext('2d');
+    const canvas = byId('hourlyYieldChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
     if (yieldChartInstance) yieldChartInstance.destroy();
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, 'rgba(13, 148, 136, 0.35)');
+    gradient.addColorStop(1, 'rgba(13, 148, 136, 0.02)');
+
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: hourly.map(row => row.time.slice(11, 16)),
             datasets: [{
-                label: 'Estimated energy in each hour (kWh)',
+                label: 'Predicted Energy (kWh)',
                 data: hourly.map(row => row.predicted_energy_kwh),
                 borderColor: '#0d9488',
-                backgroundColor: 'rgba(13,148,136,.14)',
+                backgroundColor: gradient,
                 borderWidth: 3,
                 fill: true,
-                tension: .3,
-                pointRadius: 2
+                tension: 0.35,
+                pointRadius: 2.5,
+                pointHoverRadius: 5,
+                pointBackgroundColor: '#0f766e'
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctxItem => `${fmt(ctxItem.parsed.y, 3)} kWh`
+                    }
+                }
+            },
             scales: {
-                x: { grid: { display: false }, title: { display: true, text: 'Local time (Pakistan)' } },
-                y: { beginAtZero: true, title: { display: true, text: 'Estimated energy (kWh per hour)' } }
+                x: { grid: { display: false }, title: { display: true, text: 'Local Time (Pakistan)' } },
+                y: { beginAtZero: true, title: { display: true, text: 'Energy (kWh / hour)' } }
             }
         }
     });
 }
 
-function populateHourlyTable(hourly) {
+function populateHourlyTable(hourly, bestStartIndex) {
     const body = byId('hourlyTableBody');
+    if (!body) return;
     body.replaceChildren();
     hourly.forEach((item, index) => {
         const tr = document.createElement('tr');
-        tr.className = index % 2 ? 'bg-slate-50/50' : 'bg-white';
-        const cells = [
-            item.time.slice(11, 16),
-            `${fmt(item.irradiance_w_m2, 1)} W/m²`,
-            `${fmt(item.predicted_energy_kwh, 3)} kWh`,
-            item.irradiance_w_m2 <= 0 ? 'No sunlight' : item.predicted_energy_kwh > 0 ? 'Generating' : 'Low output'
-        ];
-        cells.forEach(value => {
-            const td = document.createElement('td');
-            td.className = 'py-2 px-3 text-slate-700';
-            td.textContent = value;
-            tr.appendChild(td);
-        });
+        const inPeak = index >= bestStartIndex && index < bestStartIndex + 3 && item.predicted_energy_kwh > 0;
+        tr.className = inPeak ? 'bg-amber-50/70 font-semibold' : (index % 2 ? 'bg-slate-50/50' : 'bg-white');
+
+        let pillClass = 'night';
+        let pillLabel = 'Night';
+        if (inPeak) {
+            pillClass = 'peak';
+            pillLabel = 'Peak Window';
+        } else if (item.irradiance_w_m2 > 0 && item.predicted_energy_kwh > 0.2) {
+            pillClass = 'generating';
+            pillLabel = 'Generating';
+        } else if (item.irradiance_w_m2 > 0) {
+            pillClass = 'low';
+            pillLabel = 'Low Output';
+        }
+
+        tr.innerHTML = `
+            <td class="py-2 px-3 text-slate-800">${escapeHtml(item.time.slice(11, 16))}</td>
+            <td class="py-2 px-3 text-slate-600">${fmt(item.irradiance_w_m2, 0)} W/m²</td>
+            <td class="py-2 px-3 text-slate-600">${fmt(item.temperature_c, 1)}°C / ${fmt(item.cloud_cover_pct, 0)}%</td>
+            <td class="py-2 px-3 text-slate-900 font-bold">${fmt(item.predicted_energy_kwh, 3)} kWh</td>
+            <td class="py-2 px-3 text-right"><span class="status-pill ${pillClass}">${pillLabel}</span></td>
+        `;
         body.appendChild(tr);
     });
 }
 
-// The API returns one predicted value for each one-hour interval.
-// Therefore, the numeric value is kWh for that interval and numerically
-// equals the average kW during that hour (interval duration = 1 hour).
-function populateSolarInsights(hourly, outlook) {
-    const valid = hourly
-        .filter(row => Number.isFinite(Number(row.predicted_energy_kwh)))
-        .map(row => ({
-            ...row,
-            energy: Math.max(0, Number(row.predicted_energy_kwh)),
-            irradiance: Number(row.irradiance_w_m2) || 0,
-            cloud: Number(row.cloud_cover_pct)
-        }));
+function populateSolarInsights(hourly, outlook, capacityKwp) {
+    const stats = analyzeHourlyPrediction(hourly, capacityKwp);
 
-    if (!valid.length) {
-        throw new Error('The API returned no usable hourly prediction values.');
+    setText('peakHourValue', stats.peakHour);
+    setText('peakHourNote', stats.peak.energy > 0
+        ? `${fmt(stats.peak.energy, 2)} kWh during this hour (~${fmt(stats.peak.energy, 2)} kW avg)`
+        : 'No meaningful generation predicted.');
+
+    setText('peakWindowValue', stats.peakWindow);
+    setText('peakWindowNote', `${fmt(stats.bestWindowTotal, 2)} kWh across 3 hours (~${fmt(stats.bestWindowTotal / 3, 2)} kW avg)`);
+
+    setText('kpiPeakWindow', stats.peakWindow);
+    setText('kpiPeakNote', `Peak at ${stats.peakHour} • Ideal for AC, pump & washer`);
+
+    if (stats.reductionPct >= 25) {
+        setText('clearSkyComparisonBadge', `⚠️ ${fmt(stats.reductionPct, 0)}% below clear-sky potential`);
+    } else {
+        setText('clearSkyComparisonBadge', `✅ Strong solar day (${fmt(stats.avgCloud, 0)}% avg clouds)`);
     }
 
-    // Peak one-hour interval.
-    const peak = valid.reduce((best, row) => row.energy > best.energy ? row : best, valid[0]);
-    const peakHour = peak.energy > 0 ? peak.time.slice(11, 16) : 'No solar output';
-    setText('peakHourValue', peakHour);
-    setText('peakHourNote', peak.energy > 0
-        ? `${fmt(peak.energy, 2)} kWh during this hour (about ${fmt(peak.energy, 2)} kW average)`
-        : 'No meaningful generation is predicted.');
-
-    // Find the strongest rolling three-hour window by total energy.
-    let bestStart = 0;
-    let bestTotal = -1;
-    const windowSize = Math.min(3, valid.length);
-    for (let i = 0; i <= valid.length - windowSize; i++) {
-        const total = valid.slice(i, i + windowSize).reduce((sum, row) => sum + row.energy, 0);
-        if (total > bestTotal) {
-            bestTotal = total;
-            bestStart = i;
-        }
-    }
-    const windowRows = valid.slice(bestStart, bestStart + windowSize);
-    const windowStart = windowRows[0].time.slice(11, 16);
-    const lastTime = windowRows[windowRows.length - 1].time;
-    const lastHour = Number(lastTime.slice(11, 13));
-    const windowEnd = `${String((lastHour + 1) % 24).padStart(2, '0')}:00`;
-    setText('peakWindowValue', `${windowStart}–${windowEnd}`);
-    setText('peakWindowNote',
-        `${fmt(bestTotal, 2)} kWh across ${windowSize} hours (${fmt(bestTotal / windowSize, 2)} kW average)`);
-
-    // Weather impact is a transparent rule-of-thumb based on forecast daylight
-    // cloud cover and daily precipitation. It is not a physical PV simulation.
-    const daylight = valid.filter(row => row.irradiance >= 50 && Number.isFinite(row.cloud));
-    const averageCloud = daylight.length
-        ? daylight.reduce((sum, row) => sum + row.cloud, 0) / daylight.length
-        : null;
     const rain = Number(outlook?.precipitation_mm);
-    const weatherCode = Number(outlook?.weather_code);
-    let impactTitle = 'Weather impact unavailable';
-    let impactNote = 'The forecast did not provide enough daylight cloud-cover data to estimate weather impact.';
-
-    if (averageCloud !== null) {
-        if (averageCloud < 25) {
-            impactTitle = 'Favourable solar conditions';
-            impactNote = 'Forecast daylight cloud cover is low, so clouds are less likely to reduce solar production substantially.';
-        } else if (averageCloud < 50) {
-            impactTitle = 'Some cloud impact possible';
-            impactNote = 'Partly cloudy conditions may cause some variation in solar production.';
-        } else if (averageCloud < 75) {
-            impactTitle = 'Clouds may reduce output';
-            impactNote = 'Higher forecast daylight cloud cover may reduce or fluctuate solar generation.';
-        } else {
-            impactTitle = 'Significant cloud impact possible';
-            impactNote = 'Very high forecast daylight cloud cover may substantially reduce solar generation.';
-        }
+    let impactTitle = 'Favourable solar conditions';
+    let impactNote = 'Low daylight cloud cover; strong solar output expected.';
+    if (stats.avgCloud >= 75) {
+        impactTitle = 'Significant cloud impact';
+        impactNote = 'Heavy daylight cloud cover may substantially reduce solar generation.';
+    } else if (stats.avgCloud >= 50) {
+        impactTitle = 'Clouds may reduce output';
+        impactNote = 'Moderate-to-high cloud cover may lower peak solar generation.';
+    } else if (stats.avgCloud >= 25) {
+        impactTitle = 'Some cloud variation';
+        impactNote = 'Partly cloudy periods may cause minor output fluctuations.';
     }
-
-    if (Number.isFinite(rain) && rain >= 1) {
-        impactNote += ` Rain is also forecast (${fmt(rain, 1)} mm).`;
-    } else if (Number.isFinite(rain) && rain > 0) {
-        impactNote += ` A small amount of rain is forecast (${fmt(rain, 1)} mm).`;
-    }
-    if (weatherCode >= 95) {
-        impactNote += ' Thunderstorms are indicated in the daily weather forecast.';
+    if (Number.isFinite(rain) && rain > 0) {
+        impactNote += ` Forecast rain: ${fmt(rain, 1)} mm.`;
     }
 
     setText('weatherImpactValue', impactTitle);
     setText('weatherImpactNote', impactNote);
-    setText('daylightCloudValue', averageCloud === null ? 'Unavailable' : `${fmt(averageCloud, 0)}%`);
-    setText('rainImpactValue', Number.isFinite(rain) ? `${fmt(rain, 1)} mm` : 'Unavailable');
-}
+    setText('daylightCloudValue', `${fmt(stats.avgCloud, 0)}%`);
+    setText('rainImpactValue', Number.isFinite(rain) ? `${fmt(rain, 1)} mm` : '0.0 mm');
 
-
-// Daily consumption planner: compares the user's stated daily kWh with
-// the selected day's forecast and identifies the strongest consecutive solar window.
-// It intentionally does not infer exact grid import/export without an hourly load profile.
-let latestPrediction = null;
-let predictionRequestVersion = 0;
-
-function animateAndHide(element, onHidden) {
-    if (!element || element.classList.contains('hidden')) {
-        if (onHidden) onHidden();
-        return;
-    }
-    const oldTimer = resetAnimationTimers.get(element);
-    if (oldTimer) clearTimeout(oldTimer);
-    element.classList.remove('results-fade-out');
-    // Force a style flush so repeated edits restart the short exit animation.
-    void element.offsetWidth;
-    element.classList.add('results-fade-out');
-    const timer = setTimeout(() => {
-        element.classList.add('hidden');
-        element.classList.remove('results-fade-out');
-        resetAnimationTimers.delete(element);
-        if (onHidden) onHidden();
-    }, 230);
-    resetAnimationTimers.set(element, timer);
-}
-
-function cancelPendingHide(element, keepHidden = false) {
-    if (!element) return;
-    const timer = resetAnimationTimers.get(element);
-    if (timer) clearTimeout(timer);
-    resetAnimationTimers.delete(element);
-    element.classList.remove('results-fade-out');
-    if (keepHidden) element.classList.add('hidden');
-}
-
-function hideDailyPlanResults(animate = true) {
-    const results = byId('dailyPlanResults');
-    if (animate) animateAndHide(results);
-    else if (results) results.classList.add('hidden');
-    setText('dailyPlanError', '');
-}
-
-function resetPredictionResults() {
-    // Invalidate any in-flight prediction so it cannot repopulate stale results.
-    predictionRequestVersion += 1;
-    latestPrediction = null;
-    const predictButton = byId('predictButton');
-    if (predictButton) predictButton.disabled = false;
-    const loader = byId('btnLoader');
-    if (loader) loader.style.display = 'none';
-    byId('btnIcon')?.classList.remove('hidden');
-    byId('apiStatusText')?.classList.add('hidden');
-
-    const populated = byId('populatedState');
-    const empty = byId('emptyState');
-    const thisResetVersion = predictionRequestVersion;
-    animateAndHide(populated, () => {
-        if (thisResetVersion !== predictionRequestVersion || latestPrediction) return;
-        if (populated) populated.classList.remove('flex');
-        if (empty) {
-            empty.classList.remove('hidden');
-            empty.classList.add('flex');
-        }
-    });
-    hideDailyPlanResults(true);
-    setText('errorMessage', '');
+    return stats;
 }
 
 function createDailyConsumptionPlan() {
-    cancelPendingHide(byId('dailyPlanResults'));
     const error = byId('dailyPlanError');
-    error.textContent = '';
-    const consumption = Number(byId('dailyConsumptionKwh').value);
+    if (error) error.textContent = '';
+    const consumption = Number(byId('dailyConsumptionKwh')?.value);
 
     if (!Number.isFinite(consumption) || consumption <= 0 || consumption > 10000) {
-        error.textContent = 'Enter a daily consumption value greater than 0 and no more than 10,000 kWh.';
+        if (error) error.textContent = 'Enter a valid daily consumption between 0.1 and 10,000 kWh.';
         return;
     }
-    if (!latestPrediction || !Array.isArray(latestPrediction.hourly) || latestPrediction.hourly.length !== 24) {
-        error.textContent = 'First calculate solar generation for the selected day using the Predict button.';
+    if (!latestPrediction || !Array.isArray(latestPrediction.hourly)) {
+        if (error) error.textContent = 'Run a prediction first to generate your energy plan.';
         return;
     }
 
     const generation = Number(latestPrediction.total_daily_kwh);
-    if (!Number.isFinite(generation) || generation < 0) {
-        error.textContent = 'The solar forecast did not contain a valid daily generation total.';
+    const difference = generation - consumption;
+    const coveragePct = Math.min(999, (generation / consumption) * 100);
+
+    setText('kpiCoverageValue', `${fmt(coveragePct, 0)}%`);
+    setText('kpiCoverageNote', difference >= 0
+        ? `Surplus of +${fmt(difference, 2)} kWh vs ${fmt(consumption, 1)} kWh usage`
+        : `Deficit of ${fmt(difference, 2)} kWh vs ${fmt(consumption, 1)} kWh usage`);
+
+    setText('dailyPlanGeneration', `${fmt(generation, 2)} kWh`);
+    setText('dailyPlanConsumption', `${fmt(consumption, 2)} kWh`);
+    setText('dailyPlanDifference', `${difference >= 0 ? '+' : ''}${fmt(difference, 2)} kWh`);
+    const diffEl = byId('dailyPlanDifference');
+    if (diffEl) diffEl.style.color = difference >= 0 ? '#0f766e' : '#b91c1c';
+
+    const stats = analyzeHourlyPrediction(latestPrediction.hourly, latestPrediction.system?.capacity_kwp || 5);
+    const advice = [
+        `<article class="planner-recommendation"><strong>Heavy Appliance Schedule: ${escapeHtml(stats.peakWindow)}</strong><p>Run high-draw appliances (water pump, washing machine, iron, AC) during <strong>${escapeHtml(stats.peakWindow)}</strong> when solar output averages <strong>${fmt(stats.bestWindowTotal / 3, 2)} kW</strong>.</p></article>`,
+        difference >= 0
+            ? `<article class="planner-recommendation planner-neutral"><strong>Surplus Expected (+${fmt(difference, 2)} kWh)</strong><p>Your predicted solar generation exceeds your daily usage. Peak hour is <strong>${escapeHtml(stats.peakHour)}</strong>.</p></article>`
+            : `<article class="planner-recommendation planner-warning"><strong>Grid Supplement Needed (${fmt(Math.abs(difference), 2)} kWh)</strong><p>Solar generation is below your daily consumption. Shift flexible loads to <strong>${escapeHtml(stats.peakWindow)}</strong> to minimize grid import.</p></article>`
+    ];
+    byId('dailyPlanAdvice').innerHTML = advice.join('');
+    byId('dailyPlanResults')?.classList.remove('hidden');
+}
+
+function displayPredictionPayload(payload, dateLabelOverride = null) {
+    latestPrediction = payload;
+    const capacity = Number(payload.system?.capacity_kwp || byId('systemKw')?.value || 5);
+    setText('finalKwh', fmt(payload.total_daily_kwh, 2));
+    setText('forecastDate', dateLabelOverride || payload.date);
+    setText('dashboardSubtitle', `Forecast for ${payload.date} • ${fmt(capacity, 1)} kWp / ${fmt(payload.system?.inverter_kw || 5, 1)} kW`);
+    setText('methodBadge', payload.method === 'xgboost_scaled_reference' ? 'XGBoost 80/20 Model' : 'Physics Model');
+
+    if (payload.outlook) updateOutlook(payload.outlook);
+    const stats = populateSolarInsights(payload.hourly, payload.outlook || {}, capacity);
+    renderHourlyChart(payload.hourly);
+    populateHourlyTable(payload.hourly, stats.bestStartIndex);
+    createDailyConsumptionPlan();
+
+    byId('emptyState')?.classList.add('hidden');
+    const populated = byId('populatedState');
+    if (populated) {
+        populated.classList.remove('hidden');
+        populated.classList.add('flex');
+    }
+    return stats;
+}
+
+// ------------------------------------------
+// 6. HISTORY TABLE RENDERING
+// ------------------------------------------
+async function renderPredictionHistory() {
+    const emptyEl = byId('historyEmptyState');
+    const wrapEl = byId('historyTableWrap');
+    const tbody = byId('historyTableBody');
+    if (!tbody) return;
+
+    const items = await SolarLocalDB.getPredictions();
+    if (!items.length) {
+        emptyEl?.classList.remove('hidden');
+        wrapEl?.classList.add('hidden');
+        tbody.replaceChildren();
         return;
     }
 
-    const difference = generation - consumption;
-    setText('dailyPlanGeneration', `${generation.toFixed(2)} kWh`);
-    setText('dailyPlanConsumption', `${consumption.toFixed(2)} kWh`);
-    setText('dailyPlanDifference', `${difference >= 0 ? '+' : ''}${difference.toFixed(2)} kWh`);
-    byId('dailyPlanDifference').style.color = difference >= 0 ? '#0f766e' : '#b91c1c';
+    emptyEl?.classList.add('hidden');
+    wrapEl?.classList.remove('hidden');
+    tbody.replaceChildren();
 
-    const hourly = latestPrediction.hourly.map(item => ({
-        time: item.time,
-        energy: Math.max(0, Number(item.predicted_energy_kwh) || 0)
-    }));
-    let bestStart = 0;
-    let bestEnergy = -1;
-    const windowHours = 3;
-    for (let start = 0; start <= hourly.length - windowHours; start++) {
-        const energy = hourly.slice(start, start + windowHours).reduce((sum, item) => sum + item.energy, 0);
-        if (energy > bestEnergy) {
-            bestEnergy = energy;
-            bestStart = start;
+    items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+        const savedAt = new Date(item.createdAt).toLocaleString([], {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+
+        tr.innerHTML = `
+            <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${escapeHtml(savedAt)}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(item.date)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.systemName || 'System')} (${fmt(item.capacityKwp, 1)} kWp)</td>
+            <td class="py-2.5 px-3 font-bold text-teal-700">${fmt(item.totalDailyKwh, 2)} kWh</td>
+            <td class="py-2.5 px-3 text-amber-700 font-semibold">${escapeHtml(item.peakWindow || '--')}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                <button type="button" class="history-view-btn text-teal-700 hover:underline font-bold" data-id="${item.id}">View</button>
+                <button type="button" class="history-del-btn text-red-600 hover:underline font-semibold" data-id="${item.id}">Delete</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('.history-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            const found = items.find(x => Number(x.id) === id);
+            if (found && found.payload) {
+                displayPredictionPayload(found.payload);
+                byId('resultsContainer')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+
+    tbody.querySelectorAll('.history-del-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            await SolarLocalDB.deletePrediction(Number(btn.dataset.id));
+            await renderPredictionHistory();
+        });
+    });
+}
+
+// ------------------------------------------
+// 7. RUN PREDICTION & EXCEL EXPORT
+// ------------------------------------------
+async function executePrediction({ saveToHistory = true, saveProfile = true } = {}) {
+    const systemName = (byId('systemName')?.value || 'My Home Solar').trim();
+    const capacity = Number(byId('systemKw')?.value);
+    const inverter = Number(byId('inverterKw')?.value);
+    const dailyConsumption = Number(byId('dailyConsumptionKwh')?.value || 12);
+
+    if (!Number.isFinite(capacity) || !Number.isFinite(inverter) || capacity <= 0 || inverter <= 0 || capacity > 1000 || inverter > 1000) {
+        setText('errorMessage', 'Enter valid panel and inverter capacities between 0.1 and 1000.');
+        return;
+    }
+
+    const submit = byId('predictButton');
+    const requestVersion = ++predictionRequestVersion;
+    setText('errorMessage', '');
+    if (byId('btnLoader')) byId('btnLoader').style.display = 'block';
+    byId('btnIcon')?.classList.add('hidden');
+    byId('apiStatusText')?.classList.remove('hidden');
+    if (submit) submit.disabled = true;
+
+    try {
+        if (saveProfile) {
+            const savedProfile = await SolarLocalDB.saveProfile({
+                systemName,
+                capacityKwp: capacity,
+                inverterKw: inverter,
+                dailyConsumptionKwh: dailyConsumption
+            });
+            const badge = byId('dbStatusBadge');
+            if (badge) {
+                badge.textContent = 'Saved in Local DB';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+            }
+            evaluateSmartNotifications(savedProfile);
+        }
+
+        const requestedDate = byId('forecastDaySelect')?.value || selectedForecastDate || todayInPakistan();
+        const bundle = forecastBundles[requestedDate];
+        if (!bundle) {
+            throw new Error('Weather forecast for the selected day is not ready yet.');
+        }
+        forecastBundle = bundle;
+        selectedForecastDate = requestedDate;
+
+        const response = await fetch(`${API_BASE}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                capacity_kwp: capacity,
+                inverter_kw: inverter,
+                date: bundle.date,
+                hourly: bundle.hourly,
+                daily: bundle.daily
+            })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || `API error ${response.status}`);
+        if (requestVersion !== predictionRequestVersion) return;
+
+        const stats = displayPredictionPayload(payload);
+
+        if (saveToHistory) {
+            await SolarLocalDB.addPrediction({
+                date: payload.date,
+                systemName,
+                capacityKwp: capacity,
+                inverterKw: inverter,
+                totalDailyKwh: payload.total_daily_kwh,
+                peakHour: stats.peakHour,
+                peakWindow: stats.peakWindow,
+                payload
+            });
+            await renderPredictionHistory();
+        }
+    } catch (error) {
+        setText('errorMessage', error.message || 'Could not run prediction.');
+        console.error(error);
+    } finally {
+        if (requestVersion === predictionRequestVersion) {
+            if (byId('btnLoader')) byId('btnLoader').style.display = 'none';
+            byId('btnIcon')?.classList.remove('hidden');
+            byId('apiStatusText')?.classList.add('hidden');
+            if (submit) submit.disabled = false;
         }
     }
-    const startLabel = hourly[bestStart].time.slice(11, 16);
-    const endIndex = bestStart + windowHours;
-    const endLabel = endIndex < hourly.length ? hourly[endIndex].time.slice(11, 16) : '24:00';
-    const peak = hourly.reduce((best, item) => item.energy > best.energy ? item : best, hourly[0]);
-    const peakTime = peak.time.slice(11, 16);
-    const generationShare = consumption > 0 ? generation / consumption * 100 : 0;
-
-    const advice = [];
-    advice.push(`<article class="planner-recommendation"><strong>Prioritize daytime usage</strong><p>Try to run flexible, high-energy appliances during the strongest forecast solar window: <strong>${startLabel}–${endLabel}</strong>. This is the best consecutive three-hour period by forecast energy, not a guarantee that all loads will be solar-powered.</p></article>`);
-    advice.push(`<article class="planner-recommendation planner-neutral"><strong>Best individual production hour</strong><p>The highest forecast production hour is around <strong>${peakTime}</strong>. Where practical, use this period for tasks such as pumping water, washing clothes, or other flexible activities.</p></article>`);
-
-
-    byId('dailyPlanAdvice').innerHTML = advice.join('');
-    byId('dailyPlanResults').classList.remove('hidden');
 }
 
-function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[char]);
-}
-
-
-async function exportThreeDayForecast() {
+async function exportFourDayForecast() {
     const button = byId('exportThreeDayButton');
     const capacity = Number(byId('systemKw')?.value);
     const inverter = Number(byId('inverterKw')?.value);
@@ -554,242 +929,134 @@ async function exportThreeDayForecast() {
         return;
     }
     if (!window.XLSX) {
-        setText('exportForecastStatus', 'Excel export library could not load. Refresh the page and try again.');
+        setText('exportForecastStatus', 'Excel library failed to load.');
         return;
     }
-    if (!Object.keys(forecastBundles).length) {
-        setText('exportForecastStatus', 'The three-day weather forecast is not ready yet.');
-        return;
-    }
+    if (button) button.disabled = true;
+    setText('exportForecastStatus', 'Exporting 4-day Excel workbook...');
 
-    const originalLabel = button?.textContent || 'Export 3-Day Forecast';
-    if (button) { button.disabled = true; button.textContent = 'Preparing Excel...'; }
-    setText('exportForecastStatus', 'Calculating predictions for all three days...');
     try {
-        const dates = [1, 2, 3].map(offset => forecastDateForOffset(offset));
+        const dates = [0, 1, 2, 3].map(offset => forecastDateForOffset(offset));
+        const dayNames = ['Today', 'Tomorrow', 'Day 2', 'Day 3'];
         const predictions = [];
         for (const date of dates) {
-            const bundle = forecastBundles[date];
-            if (!bundle) throw new Error(`Weather data for ${date} is unavailable. Reload the page and retry.`);
-            const response = await fetch(`${API_BASE}/api/predict`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    capacity_kwp: capacity,
-                    inverter_kw: inverter,
-                    date: bundle.date,
-                    hourly: bundle.hourly,
-                    daily: bundle.daily
-                })
-            });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) throw new Error(payload.detail || `Prediction failed for ${date} (HTTP ${response.status}).`);
-            if (!Array.isArray(payload.hourly) || payload.hourly.length !== 24) {
-                throw new Error(`Prediction for ${date} did not return 24 hourly records.`);
-            }
-            predictions.push(payload);
+            const pred = await fetchPredictionForDate(date, capacity, inverter);
+            if (!pred) throw new Error(`Failed to predict for ${date}`);
+            predictions.push(pred);
         }
 
-        const summaryRows = predictions.map((p, index) => ({
-            Day: ['Tomorrow', 'Day 2', 'Day 3'][index],
-            Date: p.date,
-            'Predicted generation (kWh)': Number(p.total_daily_kwh),
-            'Maximum temperature (°C)': Number(p.outlook?.max_temperature_c),
-            'Precipitation (mm)': Number(p.outlook?.precipitation_mm),
-            'Weather code': Number(p.outlook?.weather_code),
-            'Panel capacity (kWp)': capacity,
-            'Inverter capacity (kW)': inverter
-        }));
         const workbook = XLSX.utils.book_new();
-        const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
-        summarySheet['!cols'] = [
-            { wch: 14 }, { wch: 14 }, { wch: 25 }, { wch: 25 },
-            { wch: 19 }, { wch: 14 }, { wch: 20 }, { wch: 21 }
-        ];
-        XLSX.utils.book_append_sheet(workbook, summarySheet, '3-Day Summary');
+        const summaryRows = predictions.map((p, i) => ({
+            Day: dayNames[i],
+            Date: p.date,
+            'Predicted Generation (kWh)': Number(p.total_daily_kwh),
+            'Max Temp (°C)': Number(p.outlook?.max_temperature_c),
+            'Precipitation (mm)': Number(p.outlook?.precipitation_mm),
+            'Panels (kWp)': capacity,
+            'Inverter (kW)': inverter
+        }));
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
 
-        predictions.forEach((p, index) => {
-            const bundle = forecastBundles[p.date];
-            const rows = p.hourly.map((hour, hourIndex) => ({
+        predictions.forEach((p, i) => {
+            const rows = p.hourly.map(h => ({
                 Date: p.date,
-                Time: hour.time.slice(11, 16),
-                'Predicted generation (kWh)': Number(hour.predicted_energy_kwh),
-                'GTI (W/m²)': Number(hour.irradiance_w_m2),
-                'Temperature (°C)': Number(hour.temperature_c),
-                'Cloud cover (%)': Number(hour.cloud_cover_pct),
-                'Relative humidity (%)': Number(bundle.hourly.relative_humidity_2m?.[hourIndex]),
-                'Wind speed (km/h)': Number(bundle.hourly.wind_speed_10m?.[hourIndex]),
-                'Precipitation (mm)': Number(bundle.hourly.precipitation?.[hourIndex])
+                Time: h.time.slice(11, 16),
+                'Predicted (kWh)': Number(h.predicted_energy_kwh),
+                'GTI (W/m²)': Number(h.irradiance_w_m2),
+                'Temp (°C)': Number(h.temperature_c),
+                'Cloud (%)': Number(h.cloud_cover_pct)
             }));
-            const sheet = XLSX.utils.json_to_sheet(rows);
-            sheet['!cols'] = [
-                { wch: 14 }, { wch: 10 }, { wch: 28 }, { wch: 15 },
-                { wch: 18 }, { wch: 17 }, { wch: 25 }, { wch: 22 }, { wch: 22 }
-            ];
-            XLSX.utils.book_append_sheet(workbook, sheet, ['Tomorrow', 'Day 2', 'Day 3'][index]);
+            XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), dayNames[i]);
         });
 
-        const filename = `solar_forecast_3_days_${dates[0]}_to_${dates[2]}.xlsx`;
-        XLSX.writeFile(workbook, filename);
-        setText('exportForecastStatus', 'Excel workbook exported successfully.');
-    } catch (error) {
-        console.error('Three-day Excel export failed:', error);
-        setText('exportForecastStatus', error.message || 'Unable to export the three-day forecast.');
+        XLSX.writeFile(workbook, `solar_forecast_${dates[0]}_to_${dates[3]}.xlsx`);
+        setText('exportForecastStatus', 'Excel workbook exported!');
+    } catch (err) {
+        setText('exportForecastStatus', err.message || 'Export failed.');
     } finally {
-        if (button) { button.disabled = false; button.textContent = originalLabel; }
+        if (button) button.disabled = false;
     }
 }
 
-async function runPrediction(event) {
-    event.preventDefault();
-    const capacity = Number(byId('systemKw').value);
-    const inverter = Number(byId('inverterKw').value);
-    if (!Number.isFinite(capacity) || !Number.isFinite(inverter) || capacity <= 0 || inverter <= 0 || capacity > 1000 || inverter > 1000) {
-        byId('errorMessage').textContent = 'Enter valid panel and inverter capacities between 0 and 1000.';
-        return;
+// ------------------------------------------
+// 8. INITIALIZATION
+// ------------------------------------------
+async function initializeApp() {
+    updateAlertButtonUI();
+
+    // Load saved system profile from Local DB
+    const savedProfile = await SolarLocalDB.getProfile();
+    const badge = byId('dbStatusBadge');
+    if (savedProfile) {
+        if (byId('systemName')) byId('systemName').value = savedProfile.systemName || 'My Home Solar';
+        if (byId('systemKw')) byId('systemKw').value = savedProfile.capacityKwp || 5.0;
+        if (byId('inverterKw')) byId('inverterKw').value = savedProfile.inverterKw || 5.0;
+        if (byId('dailyConsumptionKwh')) byId('dailyConsumptionKwh').value = savedProfile.dailyConsumptionKwh || 12.0;
+        if (badge) {
+            badge.textContent = 'Saved in Local DB';
+            badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+        }
+    } else if (badge) {
+        badge.textContent = 'Default (Not Saved)';
     }
 
-    const submit = byId('predictButton');
-    const requestVersion = ++predictionRequestVersion;
-    cancelPendingHide(byId('populatedState'), true);
-    const emptyState = byId('emptyState');
-    if (emptyState) { emptyState.classList.remove('hidden'); emptyState.classList.add('flex'); }
-    byId('errorMessage').textContent = '';
-    byId('btnLoader').style.display = 'block';
-    byId('btnIcon').classList.add('hidden');
-    byId('apiStatusText').classList.remove('hidden');
-    submit.disabled = true;
+    await renderPredictionHistory();
 
+    // Load 4-day weather and run default prediction for Today
     try {
-        const requestedDate = byId('forecastDaySelect')?.value || selectedForecastDate || tomorrowInPakistan();
-        const requestedBundle = forecastBundles[requestedDate];
-        if (!requestedBundle || requestedBundle.date !== requestedDate) {
-            throw new Error('The selected day\'s weather forecast is not ready. Please wait for it to load or use Retry forecast.');
-        }
-        forecastBundle = requestedBundle;
-        selectedForecastDate = requestedDate;
-        const response = await fetch(`${API_BASE}/api/predict`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                capacity_kwp: capacity,
-                inverter_kw: inverter,
-                date: requestedBundle.date,
-                hourly: requestedBundle.hourly,
-                daily: requestedBundle.daily
-            })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.detail || `API error ${response.status}`);
+        await ensureForecastBundles();
+        updateForecastDayLabels();
+        const todayDate = todayInPakistan();
+        selectForecastDay(todayDate);
 
-        if (!Array.isArray(payload.hourly) || payload.hourly.length === 0) {
-            throw new Error('The prediction API returned no hourly forecast data.');
-        }
+        const activeProfile = savedProfile || {
+            systemName: byId('systemName')?.value || 'My Home Solar',
+            capacityKwp: Number(byId('systemKw')?.value || 5.0),
+            inverterKw: Number(byId('inverterKw')?.value || 5.0),
+            dailyConsumptionKwh: Number(byId('dailyConsumptionKwh')?.value || 12.0)
+        };
 
-        // Ignore a response if the user changed system settings while it was running.
-        if (requestVersion !== predictionRequestVersion ||
-            Number(byId('systemKw').value) !== capacity ||
-            Number(byId('inverterKw').value) !== inverter) {
-            return;
-        }
-
-        latestPrediction = payload;
-        byId('finalKwh').textContent = fmt(payload.total_daily_kwh, 2);
-        byId('forecastDate').textContent = payload.date;
-        updateOutlook(payload.outlook);
-        renderHourlyChart(payload.hourly);
-        populateHourlyTable(payload.hourly);
-        populateSolarInsights(payload.hourly, payload.outlook || {});
-
-        byId('emptyState').classList.add('hidden');
-        byId('populatedState').classList.remove('hidden');
-        byId('populatedState').classList.add('flex');
-    } catch (error) {
-        setText('errorMessage', error.message || 'Could not fetch the forecast.');
-        console.error(error);
-    } finally {
-        if (requestVersion === predictionRequestVersion) {
-            byId('btnLoader').style.display = 'none';
-            byId('btnIcon').classList.remove('hidden');
-            byId('apiStatusText').classList.add('hidden');
-            submit.disabled = false;
-        }
+        // Run today's prediction by default (without cluttering history until user submits)
+        await executePrediction({ saveToHistory: false, saveProfile: false });
+        // Evaluate Today & Tomorrow alerts using system profile
+        await evaluateSmartNotifications(activeProfile);
+    } catch (err) {
+        setText('weather_description', 'Forecast temporarily unavailable');
+        setText('weather_icon', '⚠️');
+        byId('retryWeatherButton')?.classList.remove('hidden');
+        console.error(err);
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Fetch a fresh forecast once for this page session. Predict reuses forecastBundle.
-    loadWeatherOnPageOpen();
+    initializeApp();
 
-    const retryWeatherButton = byId('retryWeatherButton');
-    if (retryWeatherButton) {
-        retryWeatherButton.addEventListener('click', async () => {
-            if (forecastLoadPromise) return;
-            retryWeatherButton.disabled = true;
-            retryWeatherButton.textContent = 'Retrying...';
-            forecastBundle = null;
-            forecastBundles = {};
-            try {
-                await loadWeatherOnPageOpen();
-            } finally {
-                retryWeatherButton.disabled = false;
-                retryWeatherButton.textContent = 'Retry forecast';
-            }
-        });
-    }
-
-    // Bind only elements present in this version of the page. This prevents
-    // a stale/partial HTML deployment from crashing all remaining initialization.
-    const predictionForm = byId('predictionForm');
-    if (predictionForm) predictionForm.addEventListener('submit', runPrediction);
-    else console.error('Missing required HTML element: #predictionForm');
-
-    const forecastDaySelect = byId('forecastDaySelect');
-    if (forecastDaySelect) {
-        forecastDaySelect.addEventListener('change', () => {
-            predictionRequestVersion += 1;
-            latestPrediction = null;
-            const predictButton = byId('predictButton');
-            if (predictButton) predictButton.disabled = false;
-            const loader = byId('btnLoader');
-            if (loader) loader.style.display = 'none';
-            byId('btnIcon')?.classList.remove('hidden');
-            byId('apiStatusText')?.classList.add('hidden');
-            const populated = byId('populatedState');
-            const empty = byId('emptyState');
-            const dayChangeVersion = predictionRequestVersion;
-            animateAndHide(populated, () => {
-                if (dayChangeVersion !== predictionRequestVersion || latestPrediction) return;
-                if (populated) populated.classList.remove('flex');
-                if (empty) { empty.classList.remove('hidden'); empty.classList.add('flex'); }
-            });
-            hideDailyPlanResults(true);
-            setText('errorMessage', '');
-            selectForecastDay(forecastDaySelect.value);
-        });
-    }
-
-    // Any change to the solar system configuration invalidates the displayed
-    // prediction and its dependent daily-use plan. Weather remains untouched.
-    ['systemKw', 'inverterKw'].forEach(id => {
-        const input = byId(id);
-        if (input) {
-            input.addEventListener('input', resetPredictionResults);
-            input.addEventListener('change', resetPredictionResults);
-        }
+    byId('predictionForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        executePrediction({ saveToHistory: true, saveProfile: true });
     });
 
-    const exportButton = byId('exportThreeDayButton');
-    if (exportButton) exportButton.addEventListener('click', exportThreeDayForecast);
+    byId('forecastDaySelect')?.addEventListener('change', e => {
+        selectForecastDay(e.target.value);
+    });
 
-    const calculateButton = byId('calculateDailyPlanButton');
-    if (calculateButton) calculateButton.addEventListener('click', createDailyConsumptionPlan);
+    byId('retryWeatherButton')?.addEventListener('click', async () => {
+        forecastBundles = {};
+        await initializeApp();
+    });
 
-    const consumptionInput = byId('dailyConsumptionKwh');
-    if (consumptionInput) {
-        consumptionInput.addEventListener('input', hideDailyPlanResults);
-        consumptionInput.addEventListener('change', hideDailyPlanResults);
-    }
+    byId('enableAlertsBtn')?.addEventListener('click', requestBrowserNotifications);
+    byId('scrollToAlertsBtn')?.addEventListener('click', () => {
+        byId('smartNotificationsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    byId('exportThreeDayButton')?.addEventListener('click', exportFourDayForecast);
+    byId('calculateDailyPlanButton')?.addEventListener('click', createDailyConsumptionPlan);
+
+    byId('clearHistoryBtn')?.addEventListener('click', async () => {
+        await SolarLocalDB.clearPredictions();
+        await renderPredictionHistory();
+    });
 
     const updateClock = () => {
         const clock = byId('current_time_display');

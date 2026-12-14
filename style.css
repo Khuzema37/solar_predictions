@@ -1,59 +1,91 @@
+:root {
+    --solar-teal: #0d9488;
+    --solar-teal-dark: #0f766e;
+    --solar-amber: #f59e0b;
+    --solar-sky: #0284c7;
+}
+
 body {
     font-family: 'Inter', sans-serif;
-    background-color: #f8fafc;
+    background: radial-gradient(circle at top right, #f0fdfa 0%, #f8fafc 45%, #fefce8 100%);
+    min-height: 100vh;
 }
+
 .glass-panel {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 12px 30px -8px rgba(15, 23, 42, 0.06), 0 4px 10px -4px rgba(15, 23, 42, 0.03);
 }
+
+.hero-gradient {
+    background: linear-gradient(135deg, #0f766e 0%, #0d9488 55%, #0284c7 100%);
+}
+
 .loader {
-    border: 3px solid #f3f3f3;
+    border: 3px solid rgba(255, 255, 255, 0.35);
     border-radius: 50%;
-    border-top: 3px solid #0d9488;
-    width: 24px;
-    height: 24px;
-    animation: spin 1s linear infinite;
+    border-top: 3px solid #ffffff;
+    width: 20px;
+    height: 20px;
+    animation: spin 0.9s linear infinite;
     display: none;
 }
+
 @keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+
 .fade-in {
-    animation: fadeIn 0.5s ease-in-out;
+    animation: fadeIn 0.45s ease-out;
 }
+
 @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Custom Scrollbar for the Hourly Table */
+/* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
+    height: 6px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
     background: #f1f5f9;
+    border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
     background: #cbd5e1;
-    border-radius: 3px;
+    border-radius: 4px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
 }
 
+/* KPI & Insight Cards */
+.kpi-card {
+    border-radius: 1rem;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.07);
+}
 
-/* Stage 1: Solar Usage Insights */
 .insight-card {
     min-width: 0;
     padding: 1rem;
     border: 1px solid #e2e8f0;
     border-radius: 0.9rem;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
+
 .insight-icon {
     width: 2.5rem;
     height: 2.5rem;
@@ -63,8 +95,9 @@ body {
     flex: 0 0 auto;
     border-radius: 0.75rem;
     font-size: 1.05rem;
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.65rem;
 }
+
 .insight-label {
     color: #64748b;
     font-size: 0.72rem;
@@ -73,6 +106,7 @@ body {
     letter-spacing: 0.045em;
     text-transform: uppercase;
 }
+
 .insight-value {
     color: #0f172a;
     font-size: 1.15rem;
@@ -81,12 +115,14 @@ body {
     margin-top: 0.2rem;
     overflow-wrap: anywhere;
 }
+
 .insight-description {
     color: #64748b;
     font-size: 0.78rem;
     line-height: 1.25rem;
     margin-top: 0.25rem;
 }
+
 .weather-facts {
     display: flex;
     flex-wrap: wrap;
@@ -97,113 +133,142 @@ body {
     color: #64748b;
     font-size: 0.75rem;
 }
+
 .weather-facts i {
     color: #0d9488;
     margin-right: 0.25rem;
 }
+
 .weather-facts strong {
     color: #334155;
 }
 
-
-/* Stage 2: Appliance energy planner */
+/* Planner & Recommendation styles */
 .planner-metric {
     min-width: 0;
     padding: 1rem;
     border: 1px solid #e2e8f0;
     border-radius: 0.85rem;
-    background: #fff;
+    background: #ffffff;
 }
+
 .planner-label {
     color: #64748b;
-    font-size: .7rem;
+    font-size: 0.7rem;
     line-height: 1rem;
     font-weight: 700;
-    letter-spacing: .04em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
 }
+
 .planner-value {
     color: #0f172a;
     font-size: 1.2rem;
     line-height: 1.7rem;
     font-weight: 800;
-    margin-top: .3rem;
+    margin-top: 0.3rem;
     overflow-wrap: anywhere;
 }
-.appliance-input {
-    width: 5.5rem;
-    border: 1px solid #cbd5e1;
-    border-radius: .4rem;
-    padding: .35rem .4rem;
-    color: #334155;
-    background: #fff;
-}
-.appliance-name-input {
-    width: 9rem;
-    border: 1px solid #cbd5e1;
-    border-radius: .4rem;
-    padding: .35rem .4rem;
-    color: #334155;
-    background: #fff;
-}
 
-
-/* Stage 2.1: hourly planner and responsive appliance list */
-.planner-chart-wrap { position: relative; width: 100%; height: 260px; }
-.appliance-category-input {
-    min-width: 7.5rem; max-width: 9rem; border: 1px solid #cbd5e1;
-    border-radius: .4rem; padding: .35rem .4rem; color: #334155; background: #fff;
-}
 .planner-recommendation {
-    border: 1px solid #99f6e4; background: #f0fdfa; border-radius: .65rem;
-    padding: .75rem; margin-top: .55rem; font-size: .82rem; line-height: 1.4rem;
-}
-.planner-recommendation p { margin-top: .2rem; }
-.planner-recommendation.planner-warning { border-color: #fcd34d; background: #fffbeb; }
-.planner-recommendation.planner-neutral { border-color: #cbd5e1; background: #f8fafc; }
-.planner-good { color: #0f766e; font-weight: 600; }
-.planner-reason { color: #64748b; font-size: .75rem; }
-.planner-category {
-    display: inline-block; margin-left: .35rem; padding: .05rem .4rem;
-    border-radius: 999px; background: #e2e8f0; color: #475569; font-size: .68rem;
-}
-@media (max-width: 640px) {
-    .planner-table-wrap { overflow: visible; }
-    .planner-table { min-width: 0 !important; border-collapse: separate; border-spacing: 0 .65rem; }
-    .planner-table thead { display: none; }
-    .planner-table tbody { display: block; }
-    .planner-table .appliance-row {
-        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: .45rem .65rem; padding: .7rem; margin-bottom: .65rem;
-        border: 1px solid #e2e8f0; border-radius: .7rem; background: #fff;
-    }
-    .planner-table .appliance-row td { display: block; padding: 0 !important; text-align: left !important; min-width: 0; }
-    .planner-table .appliance-row td:first-child { grid-column: 1 / -1; }
-    .planner-table .appliance-row td:nth-child(2)::before { content: "Watts"; }
-    .planner-table .appliance-row td:nth-child(3)::before { content: "Quantity"; }
-    .planner-table .appliance-row td:nth-child(4)::before { content: "Hours/day"; }
-    .planner-table .appliance-row td:nth-child(5)::before { content: "Category"; }
-    .planner-table .appliance-row td:nth-child(6)::before { content: "Energy/day"; }
-    .planner-table .appliance-row td:nth-child(7) { grid-column: 2; text-align: right !important; }
-    .planner-table .appliance-row td:not(:first-child)::before {
-        display: block; margin-bottom: .2rem; color: #64748b; font-size: .65rem; font-weight: 700;
-    }
-    .planner-table .appliance-input { width: 100%; max-width: 8rem; }
-    .planner-table .appliance-name-input { width: 100%; }
-    .planner-table .appliance-category-input { width: 100%; max-width: none; }
-    .planner-chart-wrap { height: 230px; }
+    border: 1px solid #99f6e4;
+    background: #f0fdfa;
+    border-radius: 0.75rem;
+    padding: 0.85rem 1rem;
+    margin-top: 0.55rem;
+    font-size: 0.84rem;
+    line-height: 1.45rem;
 }
 
+.planner-recommendation p {
+    margin-top: 0.25rem;
+}
 
-/* Short exit animation when previously calculated results become stale. */
+.planner-recommendation.planner-warning {
+    border-color: #fcd34d;
+    background: #fffbeb;
+}
+
+.planner-recommendation.planner-neutral {
+    border-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+/* Alert Cards */
+.alert-card {
+    border-radius: 0.9rem;
+    padding: 0.9rem 1.1rem;
+    border-width: 1px;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+}
+
+.alert-card.alert-danger {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+}
+
+.alert-card.alert-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+}
+
+.alert-card.alert-success {
+    background: #f0fdfa;
+    border-color: #99f6e4;
+    color: #115e59;
+}
+
+.alert-card.alert-info {
+    background: #f0f9ff;
+    border-color: #bae6fd;
+    color: #075985;
+}
+
+/* Status pills */
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.status-pill.peak {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.status-pill.generating {
+    background: #ccfbf1;
+    color: #0f766e;
+}
+
+.status-pill.low {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.status-pill.night {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
 .results-fade-out {
-    animation: resultsFadeOut 220ms ease-in forwards;
+    animation: resultsFadeOut 200ms ease-in forwards;
     pointer-events: none;
 }
+
 @keyframes resultsFadeOut {
     from { opacity: 1; transform: translateY(0); }
     to { opacity: 0; transform: translateY(8px); }
 }
+
 @media (prefers-reduced-motion: reduce) {
     .results-fade-out { animation-duration: 1ms; }
 }

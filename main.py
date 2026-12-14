@@ -9,6 +9,7 @@ import pandas as pd
 import xgboost as xgb
 from fastapi import FastAPI, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from datetime import datetime, timedelta
 
 BASE = Path(__file__).resolve().parent
@@ -33,7 +34,11 @@ app.add_middleware(
         "https://khuzemaqayyum.me",
         "https://khuzema37.github.io",
         "http://localhost:5500",
-        "http://127.0.0.1:5500"
+        "http://127.0.0.1:5500",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000"
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
@@ -66,7 +71,7 @@ def forecast_from_client(request: ForecastRequest):
         requested_date = datetime.strptime(request.date, '%Y-%m-%d').date()
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail='Forecast date must use YYYY-MM-DD format.') from exc
-    first_allowed = today + timedelta(days=1)
+    first_allowed = today
     last_allowed = today + timedelta(days=3)
     if not first_allowed <= requested_date <= last_allowed:
         raise HTTPException(
@@ -181,3 +186,27 @@ def predict_tomorrow(request: ForecastRequest = Body(...)):
             'physics_total_kwh': round(float(physics.sum()), 4),
             'hourly': hourly, 'outlook': outlook,
             'disclaimer': 'Simulation based on forecast weather and assumed system losses; not validated against measured inverter output.'}
+
+
+@app.get('/')
+def serve_index():
+    index_file = BASE / 'index.html'
+    if not index_file.is_file():
+        raise HTTPException(status_code=404, detail='Frontend index.html not found.')
+    return FileResponse(index_file)
+
+
+@app.get('/style.css')
+def serve_css():
+    css_file = BASE / 'style.css'
+    if not css_file.is_file():
+        raise HTTPException(status_code=404, detail='style.css not found.')
+    return FileResponse(css_file, media_type='text/css')
+
+
+@app.get('/app.js')
+def serve_js():
+    js_file = BASE / 'app.js'
+    if not js_file.is_file():
+        raise HTTPException(status_code=404, detail='app.js not found.')
+    return FileResponse(js_file, media_type='application/javascript')
