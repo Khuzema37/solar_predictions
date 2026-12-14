@@ -19,12 +19,17 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        if (localStorage.getItem('solar_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
 </head>
 
 <body class="antialiased min-h-screen flex flex-col">
 
     <!-- Clean Top Navigation -->
-    <header class="bg-white border-b border-gray-200 sticky top-0 z-30">
+    <header class="site-header sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 md:py-0 md:min-h-[64px] flex flex-wrap items-center justify-between gap-2 md:gap-4">
             <a href="#" id="brandLink" class="flex items-center gap-2 text-gray-900 font-semibold text-sm sm:text-base tracking-tight shrink-0">
                 <span class="sun-brand-icon w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
@@ -44,6 +49,11 @@
                 <span class="hidden lg:inline text-xs text-gray-500 font-medium tabular-nums">
                     Bahawalpur &middot; <span id="current_time_display">--:--</span>
                 </span>
+
+                <button type="button" id="themeToggleBtn" class="btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5" title="Switch Light/Dark Theme">
+                    <i id="themeToggleIcon" class="fa-solid fa-moon text-indigo-500"></i>
+                    <span class="hidden lg:inline" id="themeToggleLabel">Dark</span>
+                </button>
 
                 <button type="button" id="testNotificationBtn" class="btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5" title="Send a test solar notification">
                     <i class="fa-regular fa-bell text-amber-600"></i>
@@ -88,6 +98,51 @@
 
             <!-- Smart Alerts (Shown when predictions are active) -->
             <div id="alertsSection" class="hidden space-y-2.5"></div>
+
+            <!-- Live Weather Data Card -->
+            <div id="weatherCard" class="card card-sky p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <div id="weatherCardIcon" class="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-2xl shrink-0">
+                            🌤️
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-sm font-semibold text-gray-900">Bahawalpur Weather</h2>
+                                <span id="weatherCardDate" class="text-[11px] font-medium px-2 py-0.5 rounded bg-white/80 text-gray-600 border border-sky-200/70">--</span>
+                            </div>
+                            <p id="weatherCardCondition" class="text-xs font-medium text-sky-900 mt-0.5">Loading weather data...</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-4 w-full lg:w-auto">
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Max Temp</p>
+                            <p id="weatherCardTemp" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
+                        </div>
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Clouds</p>
+                            <p id="weatherCardClouds" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                        </div>
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Rain</p>
+                            <p id="weatherCardPrecip" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
+                        </div>
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Peak GTI</p>
+                            <p id="weatherCardIrradiance" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
+                        </div>
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Wind</p>
+                            <p id="weatherCardWind" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- km/h</p>
+                        </div>
+                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
+                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Humidity</p>
+                            <p id="weatherCardHumidity" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Guest System Info Form (Shown ONLY when NOT logged in) -->
             <div id="guestSystemCard" class="card card-sky p-6">
@@ -517,7 +572,7 @@
     <!-- Toast Notifications Container -->
     <div id="toastContainer" class="fixed top-24 sm:top-20 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none" aria-live="polite"></div>
 
-    <footer class="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
+    <footer class="site-footer py-4 text-center text-xs">
         Developed by <span class="font-medium text-gray-700">Khuzema Qayyum</span> &middot; Islamia University of Bahawalpur
     </footer>
 
@@ -525,7 +580,7 @@
         (function () {
             if (window.SOLAR_API_BASE) return;
             const host = window.location.hostname;
-            if (host === '127.0.0.1' || host === 'localhost') {
+            if (!host || host === '127.0.0.1' || host === 'localhost') {
                 window.SOLAR_API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000';
             } else {
                 window.SOLAR_API_BASE = 'https://solar-predictions.onrender.com';

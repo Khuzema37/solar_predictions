@@ -68,6 +68,49 @@ function weatherDescription(code) {
     return 'Cloudy';
 }
 
+function weatherEmoji(code) {
+    if (code === 0) return '☀️';
+    if ([1, 2].includes(code)) return '⛅';
+    if (code === 3) return '☁️';
+    if (code >= 45 && code <= 48) return '🌫️';
+    if (code >= 51 && code <= 67) return '🌧️';
+    if (code >= 95) return '⛈️';
+    return '🌤️';
+}
+
+function updateWeatherCard(date) {
+    const bundle = forecastBundles[date];
+    if (!bundle) return;
+    const h = bundle.hourly;
+    const d = bundle.daily;
+    const code = Number(d.weather_code?.[0] ?? 0);
+    const maxTemp = Number(d.temperature_2m_max?.[0] ?? 0);
+    const rain = Number(d.precipitation_sum?.[0] ?? 0);
+
+    const gtiArr = (h.global_tilted_irradiance || []).map(Number);
+    const cloudArr = (h.cloud_cover || []).map(Number);
+    const windArr = (h.wind_speed_10m || []).map(Number);
+    const humArr = (h.relative_humidity_2m || []).map(Number);
+
+    const peakGti = gtiArr.length ? Math.max(...gtiArr) : 0;
+    const daylightClouds = cloudArr.filter((_, idx) => gtiArr[idx] >= 50);
+    const avgClouds = daylightClouds.length
+        ? daylightClouds.reduce((a, b) => a + b, 0) / daylightClouds.length
+        : (cloudArr.length ? cloudArr.reduce((a, b) => a + b, 0) / cloudArr.length : 0);
+    const avgWind = windArr.length ? windArr.reduce((a, b) => a + b, 0) / windArr.length : 0;
+    const avgHum = humArr.length ? humArr.reduce((a, b) => a + b, 0) / humArr.length : 0;
+
+    setText('weatherCardIcon', weatherEmoji(code));
+    setText('weatherCardDate', date);
+    setText('weatherCardCondition', weatherDescription(code));
+    setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
+    setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
+    setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
+    setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
+    setText('weatherCardWind', `${fmt(avgWind, 1)} km/h`);
+    setText('weatherCardHumidity', `${fmt(avgHum, 0)}%`);
+}
+
 function splitWeatherRange(payload, startDate, numDays) {
     const bundles = {};
     for (let i = 0; i < numDays; i++) {
@@ -293,6 +336,12 @@ function renderChart(hourly) {
     const ctx = canvas.getContext('2d');
     if (yieldChartInstance) yieldChartInstance.destroy();
 
+    const isDark = document.documentElement.classList.contains('dark');
+    const tickColor = isDark ? '#94a3b8' : '#64748b';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)';
+    const lineColor = isDark ? '#fbbf24' : '#d97706';
+    const fillColor = isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.10)';
+
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
@@ -300,14 +349,14 @@ function renderChart(hourly) {
             datasets: [{
                 label: 'Energy (kWh)',
                 data: hourly.map(r => r.predicted_energy_kwh),
-                borderColor: '#d97706',
-                backgroundColor: 'rgba(217, 119, 6, 0.10)',
+                borderColor: lineColor,
+                backgroundColor: fillColor,
                 borderWidth: 2.5,
                 fill: true,
                 tension: 0.35,
                 pointRadius: 2.5,
                 pointHoverRadius: 5,
-                pointBackgroundColor: '#d97706'
+                pointBackgroundColor: lineColor
             }]
         },
         options: {
@@ -318,8 +367,17 @@ function renderChart(hourly) {
                 tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 3)} kWh` } }
             },
             scales: {
-                x: { grid: { display: false }, title: { display: true, text: 'Time (PKT)' } },
-                y: { beginAtZero: true, title: { display: true, text: 'kWh / hour' } }
+                x: {
+                    grid: { display: false },
+                    ticks: { color: tickColor },
+                    title: { display: true, text: 'Time (PKT)', color: tickColor }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: gridColor },
+                    ticks: { color: tickColor },
+                    title: { display: true, text: 'kWh / hour', color: tickColor }
+                }
             }
         }
     });
@@ -498,6 +556,7 @@ async function loadLoggedInDayForecast(date) {
     byId('dashboardResults')?.classList.add('hidden');
     try {
         await ensureForecastBundles();
+        updateWeatherCard(date);
         const pred = await apiPredict(date, currentUser.capacity_kwp, currentUser.inverter_kw);
         renderDashboard(pred, currentUser.daily_consumption_kwh);
     } catch (err) {
@@ -821,7 +880,7 @@ async function applyAuthState() {
         byId('guestSystemCard')?.classList.remove('hidden');
         byId('guestEmptyState')?.classList.remove('hidden');
 
-        // Populate guest day dropdown
+        // Populate guest day dropdown and weather card
         const select = byId('guestForecastDay');
         if (select) {
             const today = todayPK();
@@ -834,6 +893,7 @@ async function applyAuthState() {
                 opt.textContent = `${lbl} (${d})`;
                 select.appendChild(opt);
             });
+            ensureForecastBundles().then(() => updateWeatherCard(select.value || today)).catch(() => {});
         }
         if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
     }
@@ -913,10 +973,34 @@ function setAuthModalMode(mode) {
     setText('registerError', '');
 }
 
+function syncThemeButtonUI() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const icon = byId('themeToggleIcon');
+    const label = byId('themeToggleLabel');
+    if (icon) {
+        icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
+    }
+    if (label) {
+        label.textContent = isDark ? 'Light' : 'Dark';
+    }
+}
+
+function toggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    localStorage.setItem('solar_theme', isDark ? 'dark' : 'light');
+    syncThemeButtonUI();
+    if (latestPrediction?.hourly) {
+        renderChart(latestPrediction.hourly);
+    }
+}
+
 // ------------------------------------------
 // 9. INITIALIZATION
 // ------------------------------------------
 document.addEventListener('DOMContentLoaded', async () => {
+    syncThemeButtonUI();
+    byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
+    byId('guestForecastDay')?.addEventListener('change', e => updateWeatherCard(e.target.value));
     // Clock
     const updateClock = () => {
         setText('current_time_display', new Intl.DateTimeFormat('en-US', {
