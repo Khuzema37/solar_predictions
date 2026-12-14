@@ -4,15 +4,17 @@ import json
 import os
 import secrets
 import sqlite3
+import time
+from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from fastapi import Body, Depends, FastAPI, Header, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -33,11 +35,50 @@ PR = 0.85
 NOCT = 45.0
 TEMP_COEFFICIENT = -0.0035
 
+SESSION_TTL_HOURS = 24
+ADMIN_DEFAULT_USER = os.getenv("SOLAR_ADMIN_USER", "admin")
+ADMIN_DEFAULT_PASS = os.getenv("SOLAR_ADMIN_PASSWORD", "Admin@Solar2026!")
+
+# In-memory per-IP rate limiter for auth endpoints
+_AUTH_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+RATE_LIMIT_MAX = 15
+RATE_LIMIT_WINDOW_SEC = 300
+
+
+def check_rate_limit(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    window_start = now - RATE_LIMIT_WINDOW_SEC
+    recent = [ts for ts in _AUTH_ATTEMPTS[ip] if ts > window_start]
+    if len(recent) >= RATE_LIMIT_MAX:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many authentication attempts. Please wait 5 minutes and try again.",
+        )
+    recent.append(now)
+    _AUTH_ATTEMPTS[ip] = recent
+
 
 def get_db() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
     return conn
+
+
+def hash_password(password: str, salt: Optional[str] = None) -> tuple[str, str]:
+    if salt is None:
+        salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000).hex()
+    return digest, salt
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def today_pk() -> datetime.date:
+    return datetime.now(ZoneInfo(TZ)).date()
 
 
 def init_db() -> None:
@@ -49,6 +90,8 @@ def init_db() -> None:
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 password_salt TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user',
+                is_active INTEGER NOT NULL DEFAULT 1,
                 system_name TEXT NOT NULL DEFAULT 'My Solar System',
                 capacity_kwp REAL NOT NULL,
                 inverter_kw REAL NOT NULL,
@@ -59,8 +102,9 @@ def init_db() -> None:
             );
 
             CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY,
+                token_hash TEXT PRIMARY KEY,
                 user_id INTEGER NOT NULL,
+                expires_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
@@ -81,22 +125,81 @@ def init_db() -> None:
                 UNIQUE(user_id, date),
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS site_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             """
         )
+
+        # Safe column migrations for existing databases
+        user_cols = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "role" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+        if "is_active" not in user_cols:
+            conn.execute("ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+
+        sess_cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+        if "token_hash" not in sess_cols:
+            conn.execute("DROP TABLE sessions")
+            conn.execute(
+                """
+                CREATE TABLE sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+                """
+            )
+
+        # Seed default site settings
+        defaults = {
+            "maintenance_mode": "0",
+            "registration_enabled": "1",
+            "announcement": "",
+            "drop_threshold_pct": "25",
+        }
+        for k, v in defaults.items():
+            conn.execute("INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)", (k, v))
+
+        # Seed default admin account if no admin exists
+        admin_exists = conn.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1").fetchone()
+        if not admin_exists:
+            pw_hash, salt = hash_password(ADMIN_DEFAULT_PASS)
+            now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
+            reg_date = today_pk().isoformat()
+            existing_user = conn.execute("SELECT id FROM users WHERE username = ?", (ADMIN_DEFAULT_USER.lower(),)).fetchone()
+            if existing_user:
+                conn.execute("UPDATE users SET role = 'admin', is_active = 1 WHERE id = ?", (existing_user["id"],))
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO users (
+                        username, password_hash, password_salt, role, is_active,
+                        system_name, capacity_kwp, inverter_kw, daily_consumption_kwh,
+                        alerts_enabled, registered_at, created_at
+                    ) VALUES (?, ?, ?, 'admin', 1, 'Admin Solar Monitor', 5.0, 5.0, 12.0, 1, ?, ?)
+                    """,
+                    (ADMIN_DEFAULT_USER.lower(), pw_hash, salt, reg_date, now_iso),
+                )
 
 
 init_db()
 
 
-def hash_password(password: str, salt: Optional[str] = None) -> tuple[str, str]:
-    if salt is None:
-        salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
-    return digest, salt
-
-
-def today_pk() -> datetime.date:
-    return datetime.now(ZoneInfo(TZ)).date()
+def get_site_settings() -> dict:
+    with get_db() as conn:
+        rows = conn.execute("SELECT key, value FROM site_settings").fetchall()
+    raw = {r["key"]: r["value"] for r in rows}
+    return {
+        "maintenance_mode": raw.get("maintenance_mode", "0") == "1",
+        "registration_enabled": raw.get("registration_enabled", "1") == "1",
+        "announcement": raw.get("announcement", ""),
+        "drop_threshold_pct": int(raw.get("drop_threshold_pct", "25")),
+    }
 
 
 def serialize_user(row: sqlite3.Row) -> dict:
@@ -105,6 +208,8 @@ def serialize_user(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
         "username": row["username"],
+        "role": row["role"],
+        "is_active": bool(row["is_active"]),
         "system_name": row["system_name"],
         "capacity_kwp": row["capacity_kwp"],
         "inverter_kw": row["inverter_kw"],
@@ -115,25 +220,50 @@ def serialize_user(row: sqlite3.Row) -> dict:
     }
 
 
+def create_session(conn: sqlite3.Connection, user_id: int) -> str:
+    raw_token = secrets.token_urlsafe(32)
+    now = datetime.now(ZoneInfo(TZ))
+    expires = now + timedelta(hours=SESSION_TTL_HOURS)
+    conn.execute(
+        "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+        (hash_token(raw_token), user_id, expires.isoformat(), now.isoformat()),
+    )
+    return raw_token
+
+
 def require_user(authorization: Optional[str] = Header(default=None)) -> sqlite3.Row:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authentication required.")
-    token = authorization.split(" ", 1)[1].strip()
+    raw_token = authorization.split(" ", 1)[1].strip()
+    t_hash = hash_token(raw_token)
+    now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
+
     with get_db() as conn:
         row = conn.execute(
             """
-            SELECT u.* FROM sessions s
+            SELECT u.*, s.expires_at FROM sessions s
             JOIN users u ON u.id = s.user_id
-            WHERE s.token = ?
+            WHERE s.token_hash = ?
             """,
-            (token,),
+            (t_hash,),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=401, detail="Invalid or expired session.")
+        if not row:
+            raise HTTPException(status_code=401, detail="Invalid or expired session.")
+        if row["expires_at"] < now_iso:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (t_hash,))
+            raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+        if not row["is_active"]:
+            raise HTTPException(status_code=403, detail="Account is suspended. Contact an administrator.")
     return row
 
 
-app = FastAPI(title="Solar Energy Forecast API", version="3.0")
+def require_admin(user: sqlite3.Row = Depends(require_user)) -> sqlite3.Row:
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required.")
+    return user
+
+
+app = FastAPI(title="Solar Energy Forecast API", version="3.1")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -147,14 +277,29 @@ app.add_middleware(
         "http://127.0.0.1:3000",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+    return response
 
 
 @app.get("/health")
 def health():
     return {"status": "ok", "model_available": MODEL_PATH.is_file() and META_PATH.is_file()}
+
+
+@app.get("/api/site-config")
+def site_config():
+    return get_site_settings()
 
 
 @app.get("/api/system")
@@ -175,8 +320,8 @@ def system():
 # AUTH & PROFILE ENDPOINTS
 # ----------------------------------
 class RegisterRequest(BaseModel):
-    username: str = Field(min_length=3, max_length=40)
-    password: str = Field(min_length=4, max_length=128)
+    username: str = Field(min_length=3, max_length=40, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=6, max_length=128)
     system_name: str = Field(default="My Solar System", min_length=1, max_length=60)
     capacity_kwp: float = Field(gt=0, le=1000)
     inverter_kw: float = Field(gt=0, le=1000)
@@ -198,12 +343,16 @@ class ProfileUpdateRequest(BaseModel):
 
 
 @app.post("/api/auth/register")
-def register(req: RegisterRequest):
+def register(req: RegisterRequest, request: Request):
+    check_rate_limit(request)
+    settings = get_site_settings()
+    if not settings["registration_enabled"]:
+        raise HTTPException(status_code=403, detail="New user registrations are currently disabled by the administrator.")
+
     username = req.username.strip().lower()
     pw_hash, salt = hash_password(req.password)
     now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
     reg_date = today_pk().isoformat()
-    token = secrets.token_urlsafe(32)
 
     with get_db() as conn:
         existing = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
@@ -212,10 +361,10 @@ def register(req: RegisterRequest):
         cur = conn.execute(
             """
             INSERT INTO users (
-                username, password_hash, password_salt, system_name,
-                capacity_kwp, inverter_kw, daily_consumption_kwh,
+                username, password_hash, password_salt, role, is_active,
+                system_name, capacity_kwp, inverter_kw, daily_consumption_kwh,
                 alerts_enabled, registered_at, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, 'user', 1, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 username,
@@ -231,17 +380,15 @@ def register(req: RegisterRequest):
             ),
         )
         user_id = cur.lastrowid
-        conn.execute(
-            "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
-            (token, user_id, now_iso),
-        )
+        token = create_session(conn, user_id)
         user_row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
 
     return {"token": token, "user": serialize_user(user_row)}
 
 
 @app.post("/api/auth/login")
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
+    check_rate_limit(request)
     username = req.username.strip().lower()
     with get_db() as conn:
         user_row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
@@ -250,20 +397,18 @@ def login(req: LoginRequest):
         pw_hash, _ = hash_password(req.password, user_row["password_salt"])
         if not hmac.compare_digest(pw_hash, user_row["password_hash"]):
             raise HTTPException(status_code=401, detail="Invalid username or password.")
-        token = secrets.token_urlsafe(32)
-        conn.execute(
-            "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
-            (token, user_row["id"], datetime.now(ZoneInfo(TZ)).isoformat()),
-        )
+        if not user_row["is_active"]:
+            raise HTTPException(status_code=403, detail="Account is suspended. Contact an administrator.")
+        token = create_session(conn, user_row["id"])
     return {"token": token, "user": serialize_user(user_row)}
 
 
 @app.post("/api/auth/logout")
 def logout(authorization: Optional[str] = Header(default=None)):
     if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ", 1)[1].strip()
+        raw_token = authorization.split(" ", 1)[1].strip()
         with get_db() as conn:
-            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(raw_token),))
     return {"status": "logged_out"}
 
 
@@ -293,6 +438,102 @@ def update_profile(req: ProfileUpdateRequest, user: sqlite3.Row = Depends(requir
         )
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
     return {"user": serialize_user(updated)}
+
+
+# ----------------------------------
+# ADMIN ENDPOINTS
+# ----------------------------------
+class AdminUserPatch(BaseModel):
+    is_active: Optional[bool] = None
+    role: Optional[Literal["user", "admin"]] = None
+
+
+class AdminSettingsUpdate(BaseModel):
+    maintenance_mode: bool
+    registration_enabled: bool
+    announcement: str = Field(default="", max_length=250)
+    drop_threshold_pct: int = Field(default=25, ge=5, le=90)
+
+
+@app.get("/api/admin/overview")
+def admin_overview(admin: sqlite3.Row = Depends(require_admin)):
+    with get_db() as conn:
+        user_rows = conn.execute(
+            """
+            SELECT u.*, COUNT(h.id) AS prediction_count
+            FROM users u
+            LEFT JOIN prediction_history h ON h.user_id = u.id
+            GROUP BY u.id
+            ORDER BY u.id ASC
+            """
+        ).fetchall()
+        total_preds = conn.execute("SELECT COUNT(*) AS cnt FROM prediction_history").fetchone()["cnt"]
+
+    users_list = []
+    for r in user_rows:
+        u = serialize_user(r)
+        u["prediction_count"] = r["prediction_count"]
+        users_list.append(u)
+
+    return {
+        "stats": {
+            "total_users": len(users_list),
+            "active_users": sum(1 for u in users_list if u["is_active"]),
+            "total_predictions": total_preds,
+        },
+        "users": users_list,
+        "settings": get_site_settings(),
+    }
+
+
+@app.patch("/api/admin/users/{user_id}")
+def admin_update_user(user_id: int, patch: AdminUserPatch, admin: sqlite3.Row = Depends(require_admin)):
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="You cannot modify your own admin status or suspend yourself.")
+
+    with get_db() as conn:
+        target = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="User not found.")
+
+        new_active = target["is_active"] if patch.is_active is None else (1 if patch.is_active else 0)
+        new_role = target["role"] if patch.role is None else patch.role
+
+        conn.execute(
+            "UPDATE users SET is_active = ?, role = ? WHERE id = ?",
+            (new_active, new_role, user_id),
+        )
+        if not new_active:
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+    return {"user": serialize_user(updated)}
+
+
+@app.delete("/api/admin/users/{user_id}")
+def admin_delete_user(user_id: int, admin: sqlite3.Row = Depends(require_admin)):
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="You cannot delete your own admin account.")
+
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="User not found.")
+    return {"status": "deleted", "user_id": user_id}
+
+
+@app.put("/api/admin/settings")
+def admin_update_settings(req: AdminSettingsUpdate, admin: sqlite3.Row = Depends(require_admin)):
+    updates = {
+        "maintenance_mode": "1" if req.maintenance_mode else "0",
+        "registration_enabled": "1" if req.registration_enabled else "0",
+        "announcement": req.announcement.strip(),
+        "drop_threshold_pct": str(req.drop_threshold_pct),
+    }
+    with get_db() as conn:
+        for k, v in updates.items():
+            conn.execute("INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)", (k, v))
+    return {"settings": get_site_settings()}
 
 
 # ----------------------------------

@@ -181,6 +181,29 @@ body {
     border-radius: 3px;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+@media (max-width: 640px) {
+    .nav-tab {
+        padding: 0.4rem 0.65rem;
+        font-size: 0.8125rem;
+        white-space: nowrap;
+    }
+    .day-tab {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8rem;
+    }
+    .card {
+        border-radius: 10px;
+    }
+}
+
 .loader {
     border: 2px solid rgba(255, 255, 255, 0.35);
     border-top-color: #ffffff;

@@ -20,6 +20,12 @@ function escapeHtml(value) {
 
 let currentUser = null;
 let currentView = 'dashboard';
+let siteConfig = {
+    maintenance_mode: false,
+    registration_enabled: true,
+    announcement: '',
+    drop_threshold_pct: 25
+};
 let forecastBundles = {}; // date -> { date, hourly, daily }
 let selectedDayOffset = 0; // 0=Today, 1=Tomorrow, 2=Day+2, 3=Day+3
 let latestPrediction = null;
@@ -233,9 +239,10 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
         const todayStats = analyzeHourly(todayPred.hourly, capacity);
         const tomStats = analyzeHourly(tomorrowPred.hourly, capacity);
 
-        const todayDrop = todayStats.reductionPct >= 25 || todayStats.avgCloud >= 50 || Number(todayPred.outlook?.precipitation_mm) >= 2;
+        const threshold = Number(siteConfig.drop_threshold_pct || 25);
+        const todayDrop = todayStats.reductionPct >= threshold || todayStats.avgCloud >= 50 || Number(todayPred.outlook?.precipitation_mm) >= 2;
         const dayOverDayDrop = todayStats.totalKwh > 0 ? ((todayStats.totalKwh - tomStats.totalKwh) / todayStats.totalKwh) * 100 : 0;
-        const tomDrop = tomStats.reductionPct >= 25 || dayOverDayDrop >= 25 || tomStats.avgCloud >= 50 || Number(tomorrowPred.outlook?.precipitation_mm) >= 2;
+        const tomDrop = tomStats.reductionPct >= threshold || dayOverDayDrop >= threshold || tomStats.avgCloud >= 50 || Number(tomorrowPred.outlook?.precipitation_mm) >= 2;
 
         if (todayDrop) {
             showToast({
@@ -334,16 +341,44 @@ function renderDashboard(payload, consumptionKwh) {
 
     const diff = payload.total_daily_kwh - consumptionKwh;
     const cov = consumptionKwh > 0 ? (payload.total_daily_kwh / consumptionKwh) * 100 : 0;
+    const clampedCov = Math.min(100, Math.max(0, cov));
     setText('resultCoveragePct', `~${fmt(cov, 0)}%`);
     setText('resultCoverageNote', diff >= 0
         ? `~+${fmt(diff, 1)} kWh surplus vs ${fmt(consumptionKwh, 1)} kWh usage`
         : `~${fmt(Math.abs(diff), 1)} kWh below ${fmt(consumptionKwh, 1)} kWh usage`);
 
-    setText('dailyAdviceText',
-        `Run heavy appliances (washing machine, water pump, AC, iron) between ${stats.peakWindow} for maximum solar utilization. ` +
-        (diff >= 0
-            ? `Predicted output covers ~100% of your ${fmt(consumptionKwh, 1)} kWh daily usage with an estimated ~${fmt(diff, 1)} kWh surplus.`
-            : `Predicted output covers ~${fmt(cov, 0)}% of your ${fmt(consumptionKwh, 1)} kWh daily usage; shift flexible loads to ${stats.peakWindow} to minimize grid draw.`));
+    // Structured Daily Usage Guidance
+    const statusBadge = byId('guidanceStatusBadge');
+    if (statusBadge) {
+        if (diff >= 0) {
+            statusBadge.className = 'status-badge active';
+            statusBadge.textContent = 'Surplus Expected';
+        } else {
+            statusBadge.className = 'status-badge peak';
+            statusBadge.textContent = 'Grid-Assisted';
+        }
+    }
+    setText('guidanceCoverageLabel', `~${fmt(cov, 0)}% (~${fmt(payload.total_daily_kwh, 1)} / ${fmt(consumptionKwh, 1)} kWh)`);
+    const bar = byId('guidanceProgressBar');
+    if (bar) {
+        bar.style.width = `${clampedCov}%`;
+        bar.className = `h-full rounded-full transition-all duration-500 ${diff >= 0 ? 'bg-emerald-500' : 'bg-amber-500'}`;
+    }
+
+    setText('guidancePeakWindow', stats.peakWindow);
+    setText('guidanceNetBalance', diff >= 0 ? `~+${fmt(diff, 1)} kWh` : `~-${fmt(Math.abs(diff), 1)} kWh`);
+    setText('guidanceNetNote', diff >= 0 ? 'Estimated daily surplus' : 'Estimated grid import needed');
+
+    if (stats.avgCloud >= 50) {
+        setText('guidanceTipTitle', 'Stagger Heavy Loads');
+        setText('guidanceTipDetail', `Cloudy (~${fmt(stats.avgCloud, 0)}%); avoid running multiple heavy loads at once.`);
+    } else if (diff >= 0) {
+        setText('guidanceTipTitle', 'Maximize Daytime Use');
+        setText('guidanceTipDetail', `Peak hour is ${stats.peakHour}; run flexible tasks before late afternoon.`);
+    } else {
+        setText('guidanceTipTitle', 'Shift to Peak Window');
+        setText('guidanceTipDetail', `Concentrate flexible usage inside ${stats.peakWindow} to cut grid draw.`);
+    }
 
     renderChart(payload.hourly);
 
@@ -579,7 +614,7 @@ async function loadHistoryView() {
 // ------------------------------------------
 function switchView(viewName) {
     currentView = viewName;
-    ['viewDashboard', 'viewHistory', 'viewProfile'].forEach(id => byId(id)?.classList.add('hidden'));
+    ['viewDashboard', 'viewHistory', 'viewProfile', 'viewAdmin'].forEach(id => byId(id)?.classList.add('hidden'));
     document.querySelectorAll('.nav-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.view === viewName);
     });
@@ -592,6 +627,152 @@ function switchView(viewName) {
     if (viewName === 'profile' && currentUser) {
         byId('viewProfile')?.classList.remove('hidden');
         populateProfileForm();
+    }
+    if (viewName === 'admin' && currentUser?.role === 'admin') {
+        byId('viewAdmin')?.classList.remove('hidden');
+        loadAdminView();
+    }
+}
+
+async function fetchAndApplySiteConfig() {
+    try {
+        const res = await fetch(`${API_BASE}/api/site-config`);
+        if (res.ok) {
+            siteConfig = await res.json();
+        }
+    } catch (_) {}
+
+    const annBar = byId('siteAnnouncementBar');
+    if (siteConfig.announcement) {
+        setText('siteAnnouncementText', siteConfig.announcement);
+        annBar?.classList.remove('hidden');
+    } else {
+        annBar?.classList.add('hidden');
+    }
+
+    const maintBar = byId('maintenanceBanner');
+    const isAdmin = currentUser?.role === 'admin';
+    if (siteConfig.maintenance_mode && !isAdmin) {
+        maintBar?.classList.remove('hidden');
+    } else {
+        maintBar?.classList.add('hidden');
+    }
+
+    const regBtn = byId('openRegisterBtn');
+    if (regBtn) {
+        regBtn.classList.toggle('hidden', !siteConfig.registration_enabled);
+    }
+}
+
+async function loadAdminView() {
+    if (!currentUser || currentUser.role !== 'admin') return;
+    try {
+        const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: authHeaders() });
+        if (!res.ok) throw new Error('Unable to load admin overview.');
+        const data = await res.json();
+
+        setText('adminStatUsers', data.stats.total_users);
+        setText('adminStatActive', data.stats.active_users);
+        setText('adminStatPreds', data.stats.total_predictions);
+
+        byId('adminMaintenanceMode').checked = Boolean(data.settings.maintenance_mode);
+        byId('adminRegistrationEnabled').checked = Boolean(data.settings.registration_enabled);
+        byId('adminDropThreshold').value = data.settings.drop_threshold_pct;
+        byId('adminAnnouncement').value = data.settings.announcement || '';
+        setText('adminSettingsMsg', '');
+
+        const tbody = byId('adminUsersTableBody');
+        tbody.replaceChildren();
+        data.users.forEach(u => {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-gray-50';
+            const isSelf = u.id === currentUser.id;
+            const roleBadge = u.role === 'admin'
+                ? '<span class="status-badge peak">Admin</span>'
+                : '<span class="status-badge low">User</span>';
+            const statusBadge = u.is_active
+                ? '<span class="status-badge active">Active</span>'
+                : '<span class="status-badge night">Suspended</span>';
+
+            tr.innerHTML = `
+                <td class="py-2.5 px-3">
+                    <div class="font-semibold text-gray-900">${escapeHtml(u.username)} ${roleBadge}</div>
+                    <div class="text-[11px] text-gray-500">${u.prediction_count} saved days</div>
+                </td>
+                <td class="py-2.5 px-3 text-gray-600">
+                    <div>${escapeHtml(u.system_name)}</div>
+                    <div class="text-[11px] text-gray-400">${fmt(u.capacity_kwp, 1)} kWp / ${fmt(u.inverter_kw, 1)} kW</div>
+                </td>
+                <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">
+                    <div>${escapeHtml(u.registered_at)}</div>
+                    <div class="text-[11px]">Day ${u.days_since_registered}</div>
+                </td>
+                <td class="py-2.5 px-3">${statusBadge}</td>
+                <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
+                    ${isSelf ? '<span class="text-[11px] text-gray-400">Current</span>' : `
+                        <button type="button" class="admin-toggle-active text-xs font-semibold text-gray-700 hover:underline" data-id="${u.id}" data-active="${u.is_active}">
+                            ${u.is_active ? 'Suspend' : 'Activate'}
+                        </button>
+                        <button type="button" class="admin-toggle-role text-xs font-semibold text-amber-700 hover:underline" data-id="${u.id}" data-role="${u.role}">
+                            ${u.role === 'admin' ? 'Demote' : 'Make Admin'}
+                        </button>
+                        <button type="button" class="admin-del-user text-xs font-semibold text-red-600 hover:underline" data-id="${u.id}" data-name="${escapeHtml(u.username)}">
+                            Delete
+                        </button>
+                    `}
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        tbody.querySelectorAll('.admin-toggle-active').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const uid = Number(btn.dataset.id);
+                const currentlyActive = btn.dataset.active === 'true';
+                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify({ is_active: !currentlyActive })
+                });
+                if (r.ok) {
+                    showToast({ type: 'info', icon: 'fa-user-shield', title: 'User Updated', message: `Account ${!currentlyActive ? 'activated' : 'suspended'}.` });
+                    await loadAdminView();
+                }
+            });
+        });
+
+        tbody.querySelectorAll('.admin-toggle-role').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const uid = Number(btn.dataset.id);
+                const newRole = btn.dataset.role === 'admin' ? 'user' : 'admin';
+                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify({ role: newRole })
+                });
+                if (r.ok) {
+                    showToast({ type: 'info', icon: 'fa-shield-halved', title: 'Role Updated', message: `User role set to ${newRole}.` });
+                    await loadAdminView();
+                }
+            });
+        });
+
+        tbody.querySelectorAll('.admin-del-user').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const uid = Number(btn.dataset.id);
+                const uname = btn.dataset.name;
+                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
+                    method: 'DELETE',
+                    headers: authHeaders()
+                });
+                if (r.ok) {
+                    showToast({ type: 'warning', icon: 'fa-trash', title: 'User Deleted', message: `Removed ${uname}.` });
+                    await loadAdminView();
+                }
+            });
+        });
+    } catch (err) {
+        showToast({ type: 'danger', icon: 'fa-circle-exclamation', title: 'Admin Error', message: err.message });
     }
 }
 
@@ -607,11 +788,13 @@ function populateProfileForm() {
 }
 
 async function applyAuthState() {
+    await fetchAndApplySiteConfig();
     if (currentUser) {
         byId('guestAuthActions')?.classList.add('hidden');
         byId('userAuthActions')?.classList.remove('hidden');
         byId('navProfileTab')?.classList.remove('hidden');
-        setText('navUsername', currentUser.username);
+        byId('navAdminTab')?.classList.toggle('hidden', currentUser.role !== 'admin');
+        setText('navUsername', currentUser.role === 'admin' ? `${currentUser.username} (Admin)` : currentUser.username);
 
         // Hide guest form; show day tabs
         byId('guestSystemCard')?.classList.add('hidden');
@@ -629,6 +812,7 @@ async function applyAuthState() {
         byId('guestAuthActions')?.classList.remove('hidden');
         byId('userAuthActions')?.classList.add('hidden');
         byId('navProfileTab')?.classList.add('hidden');
+        byId('navAdminTab')?.classList.add('hidden');
 
         byId('loggedInDayBar')?.classList.add('hidden');
         byId('alertsSection')?.classList.add('hidden');
@@ -651,7 +835,7 @@ async function applyAuthState() {
                 select.appendChild(opt);
             });
         }
-        if (currentView === 'profile') switchView('dashboard');
+        if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
     }
 }
 
@@ -877,6 +1061,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     byId('exportExcelBtn')?.addEventListener('click', exportExcel);
     byId('testNotificationBtn')?.addEventListener('click', triggerTestNotification);
+    byId('refreshAdminBtn')?.addEventListener('click', loadAdminView);
+
+    byId('adminSettingsForm')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const res = await fetch(`${API_BASE}/api/admin/settings`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', ...authHeaders() },
+            body: JSON.stringify({
+                maintenance_mode: byId('adminMaintenanceMode').checked,
+                registration_enabled: byId('adminRegistrationEnabled').checked,
+                drop_threshold_pct: Number(byId('adminDropThreshold').value),
+                announcement: byId('adminAnnouncement').value
+            })
+        });
+        if (res.ok) {
+            setText('adminSettingsMsg', 'Settings saved.');
+            await fetchAndApplySiteConfig();
+            showToast({ type: 'info', icon: 'fa-check', title: 'Site Settings Updated', message: 'Configuration saved.' });
+        }
+    });
 
     // Check existing session
     const token = localStorage.getItem(TOKEN_KEY);
