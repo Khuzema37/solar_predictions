@@ -410,14 +410,24 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
             });
         }
 
-        if ((todayDrop || tomDrop) && 'Notification' in window && Notification.permission === 'granted') {
-            const key = `notified_${today}_${capacity}`;
-            if (!sessionStorage.getItem(key)) {
-                const msg = todayDrop
-                    ? `Low solar today (~${fmt(todayStats.totalKwh, 1)} kWh). Peak: ${todayStats.peakWindow}.`
-                    : `Low solar tomorrow (~${fmt(tomStats.totalKwh, 1)} kWh). Peak: ${tomStats.peakWindow}.`;
-                new Notification('Solar Alert', { body: msg });
-                sessionStorage.setItem(key, '1');
+        if ('Notification' in window && Notification.permission === 'granted') {
+            if (todayDrop || tomDrop) {
+                const key = `notified_${today}_${capacity}`;
+                if (!sessionStorage.getItem(key)) {
+                    const msg = todayDrop
+                        ? `Low solar today (~${fmt(todayStats.totalKwh, 1)} kWh). Peak: ${todayStats.peakWindow}.`
+                        : `Low solar tomorrow (~${fmt(tomStats.totalKwh, 1)} kWh). Peak: ${tomStats.peakWindow}.`;
+                    new Notification('Solar Alert', { body: msg });
+                    sessionStorage.setItem(key, '1');
+                }
+            } else if (currentUser) {
+                const dailyKey = `solar_daily_peak_${currentUser.uid}_${today}`;
+                if (!localStorage.getItem(dailyKey)) {
+                    new Notification(`Peak Solar Hours: ${todayStats.peakWindow}`, {
+                        body: `Today ~${fmt(todayStats.totalKwh, 1)} kWh. Run heavy appliances during ${todayStats.peakWindow}.`
+                    });
+                    localStorage.setItem(dailyKey, '1');
+                }
             }
         }
     } catch (err) {
@@ -1077,6 +1087,9 @@ async function applyAuthState() {
 
         selectedDayOffset = 0;
         buildDayTabs();
+        if (currentUser.alerts_enabled && 'Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
         await loadLoggedInDayForecast(todayPK());
         await evaluateAlerts(currentUser.capacity_kwp, currentUser.inverter_kw, currentUser.alerts_enabled);
         syncLoggedInHistory();

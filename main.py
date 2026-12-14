@@ -277,6 +277,8 @@ app.add_middleware(
         "https://khuzema37.github.io",
         "http://localhost:5500",
         "http://127.0.0.1:5500",
+        "http://localhost",
+        "capacitor://localhost",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
         "http://localhost:3000",
@@ -802,3 +804,27 @@ def serve_js():
     if not js_file.is_file():
         raise HTTPException(status_code=404, detail="app.js not found.")
     return FileResponse(js_file, media_type="application/javascript")
+
+
+@app.get("/manifest.json")
+def serve_manifest():
+    manifest_file = BASE / "manifest.json"
+    if not manifest_file.is_file():
+        raise HTTPException(status_code=404, detail="manifest.json not found.")
+    return FileResponse(manifest_file, media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def serve_sw():
+    sw_file = BASE / "sw.js"
+    if not sw_file.is_file():
+        raise HTTPException(status_code=404, detail="sw.js not found.")
+    return FileResponse(sw_file, media_type="application/javascript")
+
+
+@app.get("/icon.svg")
+def serve_icon():
+    icon_file = BASE / "icon.svg"
+    if not icon_file.is_file():
+        raise HTTPException(status_code=404, detail="icon.svg not found.")
+    return FileResponse(icon_file, media_type="image/svg+xml")

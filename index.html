@@ -10,7 +10,13 @@
         gtag('config', 'G-5Q8VE3L1Q5');
     </script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f59e0b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon.svg">
     <title>Solar Forecast — Bahawalpur</title>
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -716,19 +722,25 @@
         class="fixed top-24 sm:top-20 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"
         aria-live="polite"></div>
 
-    <footer class="site-footer py-4 text-center text-xs">
-        Developed by <span class="font-medium text-gray-700">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span>
-        &middot; Islamia University of Bahawalpur
+    <footer class="site-footer py-4 text-center text-xs space-y-1">
+        <p>Developed by <span class="font-medium text-gray-700">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span></p>
+        <p>Islamia University of Bahawalpur</p>
     </footer>
 
     <script>
         (function () {
             if (window.SOLAR_API_BASE) return;
+            const isCapacitor = Boolean(window.Capacitor) || window.location.protocol === 'capacitor:';
             const host = window.location.hostname;
-            if (!host || host === '127.0.0.1' || host === 'localhost') {
+            if (isCapacitor) {
+                window.SOLAR_API_BASE = 'https://solar-predictions.onrender.com';
+            } else if (!host || host === '127.0.0.1' || host === 'localhost') {
                 window.SOLAR_API_BASE = window.location.port === '8000' ? '' : 'http://127.0.0.1:8000';
             } else {
                 window.SOLAR_API_BASE = 'https://solar-predictions.onrender.com';
+            }
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
             }
         })();
     </script>
