@@ -28,7 +28,7 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             <div class="flex items-center gap-6">
                 <a href="#" id="brandLink" class="flex items-center gap-2.5 text-gray-900 font-semibold text-base tracking-tight">
-                    <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+                    <span class="sun-brand-icon w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
                         <i class="fa-solid fa-sun text-sm"></i>
                     </span>
                     <span>Solar Forecast</span>
@@ -46,6 +46,11 @@
                     Bahawalpur &middot; <span id="current_time_display">--:--</span>
                 </span>
 
+                <button type="button" id="testNotificationBtn" class="btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5" title="Send a test solar notification">
+                    <i class="fa-regular fa-bell text-amber-600"></i>
+                    <span class="hidden md:inline">Test Notification</span>
+                </button>
+
                 <div id="guestAuthActions" class="flex items-center gap-2">
                     <button type="button" id="openLoginBtn" class="btn-secondary px-3 py-1.5 text-xs">Sign In</button>
                     <button type="button" id="openRegisterBtn" class="btn-primary px-3 py-1.5 text-xs">Register</button>
@@ -62,7 +67,7 @@
     <main class="flex-grow max-w-6xl mx-auto px-4 sm:px-6 py-6 w-full space-y-6">
 
         <!-- ==================== DASHBOARD VIEW ==================== -->
-        <section id="viewDashboard" class="space-y-6">
+        <section id="viewDashboard" class="space-y-6 animate-view">
 
             <!-- Logged-in Day Tabs -->
             <div id="loggedInDayBar" class="hidden flex-wrap items-center justify-between gap-3">
@@ -128,7 +133,7 @@
             <div id="dashboardResults" class="hidden space-y-6">
 
                 <!-- 3 Key Metrics -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 animate-stagger-1">
                     <div class="card p-5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">Predicted Output</span>
@@ -155,7 +160,7 @@
                 </div>
 
                 <!-- Chart & Hourly Table -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-stagger-2">
                     <div class="lg:col-span-7 card p-5 flex flex-col">
                         <div class="flex items-center justify-between mb-4">
                             <div>
@@ -193,7 +198,7 @@
                 </div>
 
                 <!-- Guidance Card -->
-                <div class="card p-5">
+                <div class="card p-5 animate-stagger-3">
                     <h3 class="text-sm font-semibold text-gray-900 mb-2">Daily Usage Guidance</h3>
                     <p id="dailyAdviceText" class="text-sm text-gray-600 leading-relaxed">--</p>
                 </div>
@@ -201,7 +206,7 @@
         </section>
 
         <!-- ==================== HISTORY VIEW ==================== -->
-        <section id="viewHistory" class="hidden space-y-5">
+        <section id="viewHistory" class="hidden space-y-5 animate-view">
             <div class="card p-6">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                     <div>
@@ -232,7 +237,7 @@
         </section>
 
         <!-- ==================== PROFILE VIEW (LOGGED IN) ==================== -->
-        <section id="viewProfile" class="hidden">
+        <section id="viewProfile" class="hidden animate-view">
             <div class="max-w-xl mx-auto card p-6 space-y-5">
                 <div class="border-b border-gray-200 pb-4">
                     <h2 class="text-base font-semibold text-gray-900">System &amp; Alert Settings</h2>
@@ -280,7 +285,7 @@
 
     <!-- ==================== AUTH MODAL ==================== -->
     <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-md p-6 relative">
+        <div class="animate-modal bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-md p-6 relative">
             <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
                 <i class="fa-solid fa-xmark text-lg"></i>
             </button>

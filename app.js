@@ -215,14 +215,14 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
             alerts.push({
                 cls: 'danger',
                 icon: 'fa-triangle-exclamation',
-                text: `Major reduction expected today (${today}): ${fmt(todayStats.totalKwh, 1)} kWh (${fmt(todayStats.reductionPct, 0)}% below clear-sky). Best heavy-appliance hours: ${todayStats.peakWindow}.`
+                text: `Major reduction expected today (${today}): ~${fmt(todayStats.totalKwh, 1)} kWh (~${fmt(todayStats.reductionPct, 0)}% below clear-sky). Best heavy-appliance hours: ${todayStats.peakWindow}.`
             });
         }
         if (tomDrop) {
             alerts.push({
                 cls: 'warning',
                 icon: 'fa-cloud-rain',
-                text: `Major reduction expected tomorrow (${tomorrow}): ${fmt(tomStats.totalKwh, 1)} kWh. Run heavy appliances during ${tomStats.peakWindow}.`
+                text: `Major reduction expected tomorrow (${tomorrow}): ~${fmt(tomStats.totalKwh, 1)} kWh. Run heavy appliances during ${tomStats.peakWindow}.`
             });
         }
         if (!todayDrop && !tomDrop) {
@@ -287,7 +287,7 @@ function renderChart(hourly) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: c => `${fmt(c.parsed.y, 3)} kWh` } }
+                tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 3)} kWh` } }
             },
             scales: {
                 x: { grid: { display: false }, title: { display: true, text: 'Time (PKT)' } },
@@ -303,7 +303,7 @@ function renderDashboard(payload, consumptionKwh) {
     const stats = analyzeHourly(payload.hourly, capacity);
     const outlook = payload.outlook || {};
 
-    setText('resultTotalKwh', fmt(payload.total_daily_kwh, 2));
+    setText('resultTotalKwh', `~${fmt(payload.total_daily_kwh, 2)}`);
     setText('resultDateSubtitle', `${payload.date} · ${fmt(capacity, 1)} kWp / ${fmt(payload.system.inverter_kw, 1)} kW`);
     setText('weatherBadge', `${weatherDescription(Number(outlook.weather_code))} · ${fmt(outlook.max_temperature_c, 0)}°C`);
     setText('weatherSummaryShort', `Clouds ${fmt(stats.avgCloud, 0)}% · Rain ${fmt(outlook.precipitation_mm, 1)} mm`);
@@ -313,16 +313,16 @@ function renderDashboard(payload, consumptionKwh) {
 
     const diff = payload.total_daily_kwh - consumptionKwh;
     const cov = consumptionKwh > 0 ? (payload.total_daily_kwh / consumptionKwh) * 100 : 0;
-    setText('resultCoveragePct', `${fmt(cov, 0)}%`);
+    setText('resultCoveragePct', `~${fmt(cov, 0)}%`);
     setText('resultCoverageNote', diff >= 0
-        ? `+${fmt(diff, 1)} kWh surplus vs ${fmt(consumptionKwh, 1)} kWh usage`
-        : `${fmt(Math.abs(diff), 1)} kWh below ${fmt(consumptionKwh, 1)} kWh usage`);
+        ? `~+${fmt(diff, 1)} kWh surplus vs ${fmt(consumptionKwh, 1)} kWh usage`
+        : `~${fmt(Math.abs(diff), 1)} kWh below ${fmt(consumptionKwh, 1)} kWh usage`);
 
     setText('dailyAdviceText',
         `Run heavy appliances (washing machine, water pump, AC, iron) between ${stats.peakWindow} for maximum solar utilization. ` +
         (diff >= 0
-            ? `Predicted output covers 100% of your ${fmt(consumptionKwh, 1)} kWh daily usage with a ${fmt(diff, 1)} kWh surplus.`
-            : `Predicted output covers ${fmt(cov, 0)}% of your ${fmt(consumptionKwh, 1)} kWh daily usage; shift flexible loads to ${stats.peakWindow} to minimize grid draw.`));
+            ? `Predicted output covers ~100% of your ${fmt(consumptionKwh, 1)} kWh daily usage with an estimated ~${fmt(diff, 1)} kWh surplus.`
+            : `Predicted output covers ~${fmt(cov, 0)}% of your ${fmt(consumptionKwh, 1)} kWh daily usage; shift flexible loads to ${stats.peakWindow} to minimize grid draw.`));
 
     renderChart(payload.hourly);
 
@@ -339,7 +339,7 @@ function renderDashboard(payload, consumptionKwh) {
         tr.innerHTML = `
             <td class="py-2 px-2.5 text-gray-800 font-medium">${escapeHtml(h.time.slice(11, 16))}</td>
             <td class="py-2 px-2.5 text-gray-500">${fmt(h.irradiance_w_m2, 0)} W/m²</td>
-            <td class="py-2 px-2.5 text-gray-900 font-semibold">${fmt(h.predicted_energy_kwh, 3)} kWh</td>
+            <td class="py-2 px-2.5 text-gray-900 font-semibold">~${fmt(h.predicted_energy_kwh, 3)} kWh</td>
             <td class="py-2 px-2.5 text-right"><span class="status-badge ${badgeCls}">${badgeText}</span></td>
         `;
         tbody.appendChild(tr);
@@ -347,7 +347,16 @@ function renderDashboard(payload, consumptionKwh) {
 
     byId('guestEmptyState')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.add('hidden');
-    byId('dashboardResults')?.classList.remove('hidden');
+    const resultsEl = byId('dashboardResults');
+    if (resultsEl) {
+        resultsEl.classList.remove('hidden');
+        // Re-trigger staggered animations when day tab changes
+        resultsEl.querySelectorAll('.animate-stagger-1, .animate-stagger-2, .animate-stagger-3').forEach(el => {
+            el.style.animation = 'none';
+            void el.offsetWidth;
+            el.style.animation = '';
+        });
+    }
 }
 
 // ------------------------------------------
@@ -472,7 +481,7 @@ async function loadHistoryView() {
                     <td class="py-2.5 px-3 font-medium text-gray-900">${escapeHtml(item.date)}</td>
                     <td class="py-2.5 px-3 text-gray-500">Day ${dayNum}</td>
                     <td class="py-2.5 px-3 text-gray-600">${fmt(item.capacity_kwp, 1)} kWp / ${fmt(item.inverter_kw, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900">${fmt(item.total_daily_kwh, 2)} kWh</td>
+                    <td class="py-2.5 px-3 font-semibold text-gray-900">~${fmt(item.total_daily_kwh, 2)} kWh</td>
                     <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(item.peak_window || '--')}</td>
                     <td class="py-2.5 px-3 text-right">
                         <button type="button" class="view-hist-btn text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
@@ -519,7 +528,7 @@ async function loadHistoryView() {
                     <td class="py-2.5 px-3 font-medium text-gray-900">${escapeHtml(r.date)}</td>
                     <td class="py-2.5 px-3 text-gray-500">${escapeHtml(r.label)}</td>
                     <td class="py-2.5 px-3 text-gray-600">${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900">${fmt(r.pred.total_daily_kwh, 2)} kWh</td>
+                    <td class="py-2.5 px-3 font-semibold text-gray-900">~${fmt(r.pred.total_daily_kwh, 2)} kWh</td>
                     <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(r.stats.peakWindow)}</td>
                     <td class="py-2.5 px-3 text-right">
                         <button type="button" class="view-guest-hist text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
@@ -653,6 +662,45 @@ async function exportExcel() {
     }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Summary');
     XLSX.writeFile(wb, `solar_forecast_${dates[0]}.xlsx`);
+}
+
+async function triggerTestNotification() {
+    if (currentView !== 'dashboard') {
+        switchView('dashboard');
+    }
+
+    const alertsSection = byId('alertsSection');
+    const peakText = byId('resultPeakWindow')?.textContent;
+    const peakWindow = peakText && peakText !== '--' ? peakText : '11:00–14:00';
+    const sampleDropKwh = currentUser ? fmt(currentUser.capacity_kwp * 2.3, 1) : '11.5';
+    const message = `Test Alert: Major production reduction (~${sampleDropKwh} kWh) simulated for tomorrow due to cloud cover. Best heavy-appliance hours: ${peakWindow}.`;
+
+    if (alertsSection) {
+        const existingTest = byId('testAlertBanner');
+        if (existingTest) existingTest.remove();
+
+        const banner = document.createElement('div');
+        banner.id = 'testAlertBanner';
+        banner.className = 'alert-banner warning justify-between';
+        banner.innerHTML = `
+            <div class="flex items-start gap-2.5">
+                <i class="fa-solid fa-bell mt-0.5"></i>
+                <span>${escapeHtml(message)}</span>
+            </div>
+            <button type="button" class="text-xs font-semibold underline ml-3 shrink-0" onclick="this.parentElement.remove()">Dismiss</button>
+        `;
+        alertsSection.prepend(banner);
+        alertsSection.classList.remove('hidden');
+    }
+
+    if ('Notification' in window) {
+        if (Notification.permission === 'default') {
+            await Notification.requestPermission().catch(() => {});
+        }
+        if (Notification.permission === 'granted') {
+            new Notification('Solar Forecast — Test Alert', { body: message });
+        }
+    }
 }
 
 function openAuthModal(mode = 'login') {
@@ -821,6 +869,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     byId('exportExcelBtn')?.addEventListener('click', exportExcel);
+    byId('testNotificationBtn')?.addEventListener('click', triggerTestNotification);
 
     // Check existing session
     const token = localStorage.getItem(TOKEN_KEY);
