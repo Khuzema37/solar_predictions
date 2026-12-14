@@ -145,37 +145,72 @@ function weatherEmoji(code) {
     return '🌤️';
 }
 
-function updateWeatherCard(date) {
+function updateWeatherCard(date, payloadFallback = null) {
     const bundle = forecastBundles[date];
-    if (!bundle) return;
-    const h = bundle.hourly;
-    const d = bundle.daily;
-    const code = Number(d.weather_code?.[0] ?? 0);
-    const maxTemp = Number(d.temperature_2m_max?.[0] ?? 0);
-    const rain = Number(d.precipitation_sum?.[0] ?? 0);
+    if (bundle) {
+        const h = bundle.hourly;
+        const d = bundle.daily;
+        const code = Number(d.weather_code?.[0] ?? 0);
+        const maxTemp = Number(d.temperature_2m_max?.[0] ?? 0);
+        const rain = Number(d.precipitation_sum?.[0] ?? 0);
 
-    const gtiArr = (h.global_tilted_irradiance || []).map(Number);
-    const cloudArr = (h.cloud_cover || []).map(Number);
-    const windArr = (h.wind_speed_10m || []).map(Number);
-    const humArr = (h.relative_humidity_2m || []).map(Number);
+        const gtiArr = (h.global_tilted_irradiance || []).map(Number);
+        const cloudArr = (h.cloud_cover || []).map(Number);
+        const windArr = (h.wind_speed_10m || []).map(Number);
+        const humArr = (h.relative_humidity_2m || []).map(Number);
 
-    const peakGti = gtiArr.length ? Math.max(...gtiArr) : 0;
-    const daylightClouds = cloudArr.filter((_, idx) => gtiArr[idx] >= 50);
-    const avgClouds = daylightClouds.length
-        ? daylightClouds.reduce((a, b) => a + b, 0) / daylightClouds.length
-        : (cloudArr.length ? cloudArr.reduce((a, b) => a + b, 0) / cloudArr.length : 0);
-    const avgWind = windArr.length ? windArr.reduce((a, b) => a + b, 0) / windArr.length : 0;
-    const avgHum = humArr.length ? humArr.reduce((a, b) => a + b, 0) / humArr.length : 0;
+        const peakGti = gtiArr.length ? Math.max(...gtiArr) : 0;
+        const daylightClouds = cloudArr.filter((_, idx) => gtiArr[idx] >= 50);
+        const avgClouds = daylightClouds.length
+            ? daylightClouds.reduce((a, b) => a + b, 0) / daylightClouds.length
+            : (cloudArr.length ? cloudArr.reduce((a, b) => a + b, 0) / cloudArr.length : 0);
+        const avgWind = windArr.length ? windArr.reduce((a, b) => a + b, 0) / windArr.length : 0;
+        const avgHum = humArr.length ? humArr.reduce((a, b) => a + b, 0) / humArr.length : 0;
 
-    setText('weatherCardIcon', weatherEmoji(code));
-    setText('weatherCardDate', date);
-    setText('weatherCardCondition', weatherDescription(code));
-    setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
-    setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
-    setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
-    setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
-    setText('weatherCardWind', `${fmt(avgWind, 1)} km/h`);
-    setText('weatherCardHumidity', `${fmt(avgHum, 0)}%`);
+        setText('weatherCardIcon', weatherEmoji(code));
+        setText('weatherCardDate', date);
+        setText('weatherCardCondition', weatherDescription(code));
+        setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
+        setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
+        setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
+        setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
+        setText('weatherCardWind', `${fmt(avgWind, 1)} km/h`);
+        setText('weatherCardHumidity', `${fmt(avgHum, 0)}%`);
+        return;
+    }
+
+    if (payloadFallback) {
+        const out = payloadFallback.outlook || {};
+        const hourly = payloadFallback.hourly || [];
+        const code = Number(out.weather_code ?? 0);
+        const maxTemp = Number(out.max_temperature_c ?? 0);
+        const rain = Number(out.precipitation_mm ?? 0);
+        const gtiArr = hourly.map(r => Number(r.irradiance_w_m2 || 0));
+        const cloudArr = hourly.map(r => Number(r.cloud_cover_pct || 0));
+        const peakGti = gtiArr.length ? Math.max(...gtiArr) : 0;
+        const daylightClouds = cloudArr.filter((_, idx) => gtiArr[idx] >= 50);
+        const avgClouds = daylightClouds.length
+            ? daylightClouds.reduce((a, b) => a + b, 0) / daylightClouds.length
+            : 0;
+
+        setText('weatherCardIcon', weatherEmoji(code));
+        setText('weatherCardDate', date);
+        setText('weatherCardCondition', weatherDescription(code));
+        setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
+        setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
+        setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
+        setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
+        setText('weatherCardWind', '-- km/h');
+        setText('weatherCardHumidity', '--%');
+
+        // Also fetch full wind/humidity data for that date in the background
+        fetchWeatherRange(date, date).then(loaded => {
+            if (loaded[date]) {
+                forecastBundles = { ...forecastBundles, ...loaded };
+                if (latestPrediction?.date === date) updateWeatherCard(date);
+            }
+        }).catch(() => {});
+    }
 }
 
 function splitWeatherRange(payload, startDate, numDays) {
@@ -448,6 +483,7 @@ function renderChart(hourly) {
 
 function renderDashboard(payload, consumptionKwh) {
     latestPrediction = payload;
+    updateWeatherCard(payload.date, payload);
     const capacity = payload.system.capacity_kwp;
     const stats = analyzeHourly(payload.hourly, capacity);
     const outlook = payload.outlook || {};
