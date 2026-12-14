@@ -165,26 +165,32 @@ def init_db() -> None:
         for k, v in defaults.items():
             conn.execute("INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)", (k, v))
 
-        # Seed default admin account if no admin exists
-        admin_exists = conn.execute("SELECT id FROM users WHERE role = 'admin' LIMIT 1").fetchone()
-        if not admin_exists:
-            pw_hash, salt = hash_password(ADMIN_DEFAULT_PASS)
-            now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
-            reg_date = today_pk().isoformat()
-            existing_user = conn.execute("SELECT id FROM users WHERE username = ?", (ADMIN_DEFAULT_USER.lower(),)).fetchone()
-            if existing_user:
-                conn.execute("UPDATE users SET role = 'admin', is_active = 1 WHERE id = ?", (existing_user["id"],))
-            else:
-                conn.execute(
-                    """
-                    INSERT INTO users (
-                        username, password_hash, password_salt, role, is_active,
-                        system_name, capacity_kwp, inverter_kw, daily_consumption_kwh,
-                        alerts_enabled, registered_at, created_at
-                    ) VALUES (?, ?, ?, 'admin', 1, 'Admin Solar Monitor', 5.0, 5.0, 12.0, 1, ?, ?)
-                    """,
-                    (ADMIN_DEFAULT_USER.lower(), pw_hash, salt, reg_date, now_iso),
-                )
+        # Always sync the configured default admin account on startup
+        admin_username = ADMIN_DEFAULT_USER.strip().lower()
+        pw_hash, salt = hash_password(ADMIN_DEFAULT_PASS)
+        now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
+        reg_date = today_pk().isoformat()
+
+        if admin_username != "admin":
+            conn.execute("DELETE FROM users WHERE username = 'admin' AND role = 'admin'")
+
+        existing_admin = conn.execute("SELECT id FROM users WHERE username = ?", (admin_username,)).fetchone()
+        if existing_admin:
+            conn.execute(
+                "UPDATE users SET password_hash = ?, password_salt = ?, role = 'admin', is_active = 1 WHERE id = ?",
+                (pw_hash, salt, existing_admin["id"]),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO users (
+                    username, password_hash, password_salt, role, is_active,
+                    system_name, capacity_kwp, inverter_kw, daily_consumption_kwh,
+                    alerts_enabled, registered_at, created_at
+                ) VALUES (?, ?, ?, 'admin', 1, 'Admin Solar Monitor', 5.0, 5.0, 12.0, 1, ?, ?)
+                """,
+                (admin_username, pw_hash, salt, reg_date, now_iso),
+            )
 
 
 init_db()

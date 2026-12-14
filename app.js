@@ -1,9 +1,43 @@
 // ==========================================
-// SOLAR FORECAST — CLEAN CLIENT APPLICATION
+// SOLAR FORECAST — FIREBASE + XGBOOST CLIENT
 // ==========================================
 
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    signOut
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    deleteDoc,
+    collection,
+    getDocs,
+    query,
+    orderBy
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAxpi23AAyurbkZNXlIgRthPciOhCszKf8",
+    authDomain: "solarai-fbbf2.firebaseapp.com",
+    projectId: "solarai-fbbf2",
+    storageBucket: "solarai-fbbf2.firebasestorage.app",
+    messagingSenderId: "150094367090",
+    appId: "1:150094367090:web:359dfd11bd9cc3bc3275eb",
+    measurementId: "G-1B4TBE78M6"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+const db = getFirestore(fbApp);
+
 const API_BASE = window.SOLAR_API_BASE || '';
-const TOKEN_KEY = 'solar_auth_token';
 
 const byId = id => document.getElementById(id);
 const setText = (id, val) => {
@@ -18,6 +52,16 @@ function escapeHtml(value) {
     })[ch]);
 }
 
+function toAuthEmail(input) {
+    const clean = String(input || '').trim().toLowerCase();
+    return clean.includes('@') ? clean : `${clean}@solar.local`;
+}
+
+function toDisplayUsername(input) {
+    const clean = String(input || '').trim();
+    return clean.includes('@') ? clean.split('@')[0] : clean;
+}
+
 let currentUser = null;
 let currentView = 'dashboard';
 let siteConfig = {
@@ -26,8 +70,8 @@ let siteConfig = {
     announcement: '',
     drop_threshold_pct: 25
 };
-let forecastBundles = {}; // date -> { date, hourly, daily }
-let selectedDayOffset = 0; // 0=Today, 1=Tomorrow, 2=Day+2, 3=Day+3
+let forecastBundles = {};
+let selectedDayOffset = 0;
 let latestPrediction = null;
 let yieldChartInstance = null;
 
@@ -56,6 +100,12 @@ function addDays(dateStr, days) {
 
 function todayPK() {
     return dateInPakistan();
+}
+
+function daysSinceDate(regDateStr) {
+    const reg = new Date(regDateStr);
+    const now = new Date(todayPK());
+    return Math.max(1, Math.round((now - reg) / 86400000) + 1);
 }
 
 function weatherDescription(code) {
@@ -161,13 +211,8 @@ async function ensureForecastBundles() {
 }
 
 // ------------------------------------------
-// 2. API & AUTH HELPERS
+// 2. PREDICTION API & ANALYSIS
 // ------------------------------------------
-function authHeaders() {
-    const token = localStorage.getItem(TOKEN_KEY);
-    return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 async function apiPredict(date, capacity, inverter) {
     let bundle = forecastBundles[date];
     if (!bundle) {
@@ -405,7 +450,6 @@ function renderDashboard(payload, consumptionKwh) {
         ? `~+${fmt(diff, 1)} kWh surplus vs ${fmt(consumptionKwh, 1)} kWh usage`
         : `~${fmt(Math.abs(diff), 1)} kWh below ${fmt(consumptionKwh, 1)} kWh usage`);
 
-    // Structured Daily Usage Guidance
     const statusBadge = byId('guidanceStatusBadge');
     if (statusBadge) {
         if (diff >= 0) {
@@ -464,7 +508,6 @@ function renderDashboard(payload, consumptionKwh) {
     const resultsEl = byId('dashboardResults');
     if (resultsEl) {
         resultsEl.classList.remove('hidden');
-        // Re-trigger staggered animations when day tab changes
         resultsEl.querySelectorAll('.animate-stagger-1, .animate-stagger-2, .animate-stagger-3').forEach(el => {
             el.style.animation = 'none';
             void el.offsetWidth;
@@ -474,7 +517,7 @@ function renderDashboard(payload, consumptionKwh) {
 }
 
 // ------------------------------------------
-// 5. LOGGED-IN DAILY SYNC & DAY TABS
+// 5. FIRESTORE DAILY SYNC & DAY TABS
 // ------------------------------------------
 async function syncLoggedInHistory() {
     if (!currentUser) return;
@@ -483,12 +526,10 @@ async function syncLoggedInHistory() {
     const startFetch = regDate < addDays(today, -14) ? addDays(today, -14) : regDate;
 
     try {
-        const res = await fetch(`${API_BASE}/api/history`, { headers: authHeaders() });
-        if (!res.ok) return;
-        const data = await res.json();
-        const existingDates = new Set(data.items.map(i => i.date));
+        const histRef = collection(db, 'users', currentUser.uid, 'history');
+        const snap = await getDocs(histRef);
+        const existingDates = new Set(snap.docs.map(d => d.id));
 
-        // Fetch weather for any missing dates from startFetch..today
         const missingDates = [];
         let cursor = startFetch;
         while (cursor <= today) {
@@ -506,25 +547,26 @@ async function syncLoggedInHistory() {
                 if (!forecastBundles[d]) continue;
                 const pred = await apiPredict(d, currentUser.capacity_kwp, currentUser.inverter_kw);
                 const stats = analyzeHourly(pred.hourly, currentUser.capacity_kwp);
-                await fetch(`${API_BASE}/api/history`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                    body: JSON.stringify({
-                        date: d,
-                        capacity_kwp: currentUser.capacity_kwp,
-                        inverter_kw: currentUser.inverter_kw,
-                        total_daily_kwh: pred.total_daily_kwh,
-                        peak_hour: stats.peakHour,
-                        peak_window: stats.peakWindow,
-                        weather_code: pred.outlook?.weather_code,
-                        max_temp_c: pred.outlook?.max_temperature_c,
-                        payload: pred
-                    })
+                await setDoc(doc(db, 'users', currentUser.uid, 'history', d), {
+                    date: d,
+                    capacity_kwp: currentUser.capacity_kwp,
+                    inverter_kw: currentUser.inverter_kw,
+                    total_daily_kwh: pred.total_daily_kwh,
+                    peak_hour: stats.peakHour,
+                    peak_window: stats.peakWindow,
+                    weather_code: pred.outlook?.weather_code ?? 0,
+                    max_temp_c: pred.outlook?.max_temperature_c ?? 0,
+                    payload: pred,
+                    updated_at: new Date().toISOString()
                 });
             }
+            const updatedSnap = await getDocs(histRef);
+            await updateDoc(doc(db, 'users', currentUser.uid), {
+                prediction_count: updatedSnap.size
+            }).catch(() => {});
         }
     } catch (err) {
-        console.error('History sync error:', err);
+        console.error('Firestore history sync error:', err);
     }
 }
 
@@ -565,7 +607,7 @@ async function loadLoggedInDayForecast(date) {
 }
 
 // ------------------------------------------
-// 6. HISTORY VIEW (LOGGED-IN VS GUEST 7 DAYS)
+// 6. HISTORY VIEW (FIRESTORE VS GUEST 7 DAYS)
 // ------------------------------------------
 async function loadHistoryView() {
     const loading = byId('historyLoading');
@@ -579,25 +621,28 @@ async function loadHistoryView() {
 
     try {
         if (currentUser) {
+            const daysSince = daysSinceDate(currentUser.registered_at);
             setText('historyHeading', `${currentUser.system_name} — Daily History`);
             setText('historySubheading', `Tracked daily since registration (${currentUser.registered_at}).`);
             await syncLoggedInHistory();
 
-            const res = await fetch(`${API_BASE}/api/history`, { headers: authHeaders() });
-            const data = await res.json();
-            badge.textContent = `Day ${data.days_since_registered} since registration`;
+            const histQuery = query(collection(db, 'users', currentUser.uid, 'history'), orderBy('date', 'desc'));
+            const snap = await getDocs(histQuery);
+            const items = snap.docs.map(d => d.data());
+
+            badge.textContent = `Day ${daysSince} since registration`;
             badge.classList.remove('hidden');
 
-            data.items.forEach((item, idx) => {
+            items.forEach((item, idx) => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-gray-50';
-                const dayNum = Math.max(1, Math.round((new Date(item.date) - new Date(data.registered_at)) / 86400000) + 1);
+                const dayNum = Math.max(1, Math.round((new Date(item.date) - new Date(currentUser.registered_at)) / 86400000) + 1);
                 tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-medium text-gray-900">${escapeHtml(item.date)}</td>
-                    <td class="py-2.5 px-3 text-gray-500">Day ${dayNum}</td>
-                    <td class="py-2.5 px-3 text-gray-600">${fmt(item.capacity_kwp, 1)} kWp / ${fmt(item.inverter_kw, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900">~${fmt(item.total_daily_kwh, 2)} kWh</td>
-                    <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(item.peak_window || '--')}</td>
+                    <td class="py-2.5 px-3 font-medium text-gray-900 whitespace-nowrap">${escapeHtml(item.date)}</td>
+                    <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">Day ${dayNum}</td>
+                    <td class="py-2.5 px-3 text-gray-600 whitespace-nowrap">${fmt(item.capacity_kwp, 1)} kWp / ${fmt(item.inverter_kw, 1)} kW</td>
+                    <td class="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap">~${fmt(item.total_daily_kwh, 2)} kWh</td>
+                    <td class="py-2.5 px-3 text-amber-700 font-medium whitespace-nowrap">${escapeHtml(item.peak_window || '--')}</td>
                     <td class="py-2.5 px-3 text-right">
                         <button type="button" class="view-hist-btn text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
                     </td>
@@ -607,13 +652,12 @@ async function loadHistoryView() {
 
             tbody.querySelectorAll('.view-hist-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const item = data.items[Number(btn.dataset.idx)];
+                    const item = items[Number(btn.dataset.idx)];
                     switchView('dashboard');
                     renderDashboard(item.payload, currentUser.daily_consumption_kwh);
                 });
             });
         } else {
-            // Guest mode: Previous 7 days
             badge.classList.add('hidden');
             const cap = Number(byId('guestCapacity')?.value) || 5.0;
             const inv = Number(byId('guestInverter')?.value) || 5.0;
@@ -640,11 +684,11 @@ async function loadHistoryView() {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-gray-50';
                 tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-medium text-gray-900">${escapeHtml(r.date)}</td>
-                    <td class="py-2.5 px-3 text-gray-500">${escapeHtml(r.label)}</td>
-                    <td class="py-2.5 px-3 text-gray-600">${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900">~${fmt(r.pred.total_daily_kwh, 2)} kWh</td>
-                    <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(r.stats.peakWindow)}</td>
+                    <td class="py-2.5 px-3 font-medium text-gray-900 whitespace-nowrap">${escapeHtml(r.date)}</td>
+                    <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">${escapeHtml(r.label)}</td>
+                    <td class="py-2.5 px-3 text-gray-600 whitespace-nowrap">${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW</td>
+                    <td class="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap">~${fmt(r.pred.total_daily_kwh, 2)} kWh</td>
+                    <td class="py-2.5 px-3 text-amber-700 font-medium whitespace-nowrap">${escapeHtml(r.stats.peakWindow)}</td>
                     <td class="py-2.5 px-3 text-right">
                         <button type="button" class="view-guest-hist text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
                     </td>
@@ -669,7 +713,7 @@ async function loadHistoryView() {
 }
 
 // ------------------------------------------
-// 7. VIEW & AUTH UI STATE MANAGEMENT
+// 7. VIEW, SITE CONFIG & ADMIN PANEL
 // ------------------------------------------
 function switchView(viewName) {
     currentView = viewName;
@@ -695,9 +739,9 @@ function switchView(viewName) {
 
 async function fetchAndApplySiteConfig() {
     try {
-        const res = await fetch(`${API_BASE}/api/site-config`);
-        if (res.ok) {
-            siteConfig = await res.json();
+        const snap = await getDoc(doc(db, 'site_settings', 'config'));
+        if (snap.exists()) {
+            siteConfig = { ...siteConfig, ...snap.data() };
         }
     } catch (_) {}
 
@@ -726,37 +770,39 @@ async function fetchAndApplySiteConfig() {
 async function loadAdminView() {
     if (!currentUser || currentUser.role !== 'admin') return;
     try {
-        const res = await fetch(`${API_BASE}/api/admin/overview`, { headers: authHeaders() });
-        if (!res.ok) throw new Error('Unable to load admin overview.');
-        const data = await res.json();
+        const usersSnap = await getDocs(collection(db, 'users'));
+        const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        users.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
 
-        setText('adminStatUsers', data.stats.total_users);
-        setText('adminStatActive', data.stats.active_users);
-        setText('adminStatPreds', data.stats.total_predictions);
+        const totalPreds = users.reduce((sum, u) => sum + Number(u.prediction_count || 0), 0);
+        setText('adminStatUsers', users.length);
+        setText('adminStatActive', users.filter(u => u.is_active !== false).length);
+        setText('adminStatPreds', totalPreds);
 
-        byId('adminMaintenanceMode').checked = Boolean(data.settings.maintenance_mode);
-        byId('adminRegistrationEnabled').checked = Boolean(data.settings.registration_enabled);
-        byId('adminDropThreshold').value = data.settings.drop_threshold_pct;
-        byId('adminAnnouncement').value = data.settings.announcement || '';
+        byId('adminMaintenanceMode').checked = Boolean(siteConfig.maintenance_mode);
+        byId('adminRegistrationEnabled').checked = siteConfig.registration_enabled !== false;
+        byId('adminDropThreshold').value = Number(siteConfig.drop_threshold_pct || 25);
+        byId('adminAnnouncement').value = siteConfig.announcement || '';
         setText('adminSettingsMsg', '');
 
         const tbody = byId('adminUsersTableBody');
         tbody.replaceChildren();
-        data.users.forEach(u => {
+        users.forEach(u => {
             const tr = document.createElement('tr');
             tr.className = 'hover:bg-gray-50';
-            const isSelf = u.id === currentUser.id;
+            const isSelf = u.uid === currentUser.uid;
+            const daysSince = u.registered_at ? daysSinceDate(u.registered_at) : 1;
             const roleBadge = u.role === 'admin'
                 ? '<span class="status-badge peak">Admin</span>'
                 : '<span class="status-badge low">User</span>';
-            const statusBadge = u.is_active
+            const statusBadge = u.is_active !== false
                 ? '<span class="status-badge active">Active</span>'
                 : '<span class="status-badge night">Suspended</span>';
 
             tr.innerHTML = `
                 <td class="py-2.5 px-3">
                     <div class="font-semibold text-gray-900">${escapeHtml(u.username)} ${roleBadge}</div>
-                    <div class="text-[11px] text-gray-500">${u.prediction_count} saved days</div>
+                    <div class="text-[11px] text-gray-500">${Number(u.prediction_count || 0)} saved days</div>
                 </td>
                 <td class="py-2.5 px-3 text-gray-600">
                     <div>${escapeHtml(u.system_name)}</div>
@@ -764,18 +810,18 @@ async function loadAdminView() {
                 </td>
                 <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">
                     <div>${escapeHtml(u.registered_at)}</div>
-                    <div class="text-[11px]">Day ${u.days_since_registered}</div>
+                    <div class="text-[11px]">Day ${daysSince}</div>
                 </td>
                 <td class="py-2.5 px-3">${statusBadge}</td>
                 <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-2">
                     ${isSelf ? '<span class="text-[11px] text-gray-400">Current</span>' : `
-                        <button type="button" class="admin-toggle-active text-xs font-semibold text-gray-700 hover:underline" data-id="${u.id}" data-active="${u.is_active}">
-                            ${u.is_active ? 'Suspend' : 'Activate'}
+                        <button type="button" class="admin-toggle-active text-xs font-semibold text-gray-700 hover:underline" data-id="${u.uid}" data-active="${u.is_active !== false}">
+                            ${u.is_active !== false ? 'Suspend' : 'Activate'}
                         </button>
-                        <button type="button" class="admin-toggle-role text-xs font-semibold text-amber-700 hover:underline" data-id="${u.id}" data-role="${u.role}">
+                        <button type="button" class="admin-toggle-role text-xs font-semibold text-amber-700 hover:underline" data-id="${u.uid}" data-role="${u.role}">
                             ${u.role === 'admin' ? 'Demote' : 'Make Admin'}
                         </button>
-                        <button type="button" class="admin-del-user text-xs font-semibold text-red-600 hover:underline" data-id="${u.id}" data-name="${escapeHtml(u.username)}">
+                        <button type="button" class="admin-del-user text-xs font-semibold text-red-600 hover:underline" data-id="${u.uid}" data-name="${escapeHtml(u.username)}">
                             Delete
                         </button>
                     `}
@@ -786,48 +832,31 @@ async function loadAdminView() {
 
         tbody.querySelectorAll('.admin-toggle-active').forEach(btn => {
             btn.addEventListener('click', async () => {
-                const uid = Number(btn.dataset.id);
+                const uid = btn.dataset.id;
                 const currentlyActive = btn.dataset.active === 'true';
-                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                    body: JSON.stringify({ is_active: !currentlyActive })
-                });
-                if (r.ok) {
-                    showToast({ type: 'info', icon: 'fa-user-shield', title: 'User Updated', message: `Account ${!currentlyActive ? 'activated' : 'suspended'}.` });
-                    await loadAdminView();
-                }
+                await updateDoc(doc(db, 'users', uid), { is_active: !currentlyActive });
+                showToast({ type: 'info', icon: 'fa-user-shield', title: 'User Updated', message: `Account ${!currentlyActive ? 'activated' : 'suspended'}.` });
+                await loadAdminView();
             });
         });
 
         tbody.querySelectorAll('.admin-toggle-role').forEach(btn => {
             btn.addEventListener('click', async () => {
-                const uid = Number(btn.dataset.id);
+                const uid = btn.dataset.id;
                 const newRole = btn.dataset.role === 'admin' ? 'user' : 'admin';
-                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                    body: JSON.stringify({ role: newRole })
-                });
-                if (r.ok) {
-                    showToast({ type: 'info', icon: 'fa-shield-halved', title: 'Role Updated', message: `User role set to ${newRole}.` });
-                    await loadAdminView();
-                }
+                await updateDoc(doc(db, 'users', uid), { role: newRole });
+                showToast({ type: 'info', icon: 'fa-shield-halved', title: 'Role Updated', message: `User role set to ${newRole}.` });
+                await loadAdminView();
             });
         });
 
         tbody.querySelectorAll('.admin-del-user').forEach(btn => {
             btn.addEventListener('click', async () => {
-                const uid = Number(btn.dataset.id);
+                const uid = btn.dataset.id;
                 const uname = btn.dataset.name;
-                const r = await fetch(`${API_BASE}/api/admin/users/${uid}`, {
-                    method: 'DELETE',
-                    headers: authHeaders()
-                });
-                if (r.ok) {
-                    showToast({ type: 'warning', icon: 'fa-trash', title: 'User Deleted', message: `Removed ${uname}.` });
-                    await loadAdminView();
-                }
+                await deleteDoc(doc(db, 'users', uid));
+                showToast({ type: 'warning', icon: 'fa-trash', title: 'User Deleted', message: `Removed ${uname} from Firestore.` });
+                await loadAdminView();
             });
         });
     } catch (err) {
@@ -837,12 +866,13 @@ async function loadAdminView() {
 
 function populateProfileForm() {
     if (!currentUser) return;
+    const daysSince = daysSinceDate(currentUser.registered_at);
     byId('profSystemName').value = currentUser.system_name;
     byId('profCapacity').value = currentUser.capacity_kwp;
     byId('profInverter').value = currentUser.inverter_kw;
     byId('profConsumption').value = currentUser.daily_consumption_kwh;
     byId('profAlertsEnabled').checked = Boolean(currentUser.alerts_enabled);
-    setText('profileMetaInfo', `Signed in as ${currentUser.username} · Registered ${currentUser.registered_at} (Day ${currentUser.days_since_registered})`);
+    setText('profileMetaInfo', `Signed in as ${currentUser.username} · Registered ${currentUser.registered_at} (Day ${daysSince})`);
     setText('profileStatusMsg', '');
 }
 
@@ -855,7 +885,6 @@ async function applyAuthState() {
         byId('navAdminTab')?.classList.toggle('hidden', currentUser.role !== 'admin');
         setText('navUsername', currentUser.role === 'admin' ? `${currentUser.username} (Admin)` : currentUser.username);
 
-        // Hide guest form; show day tabs
         byId('guestSystemCard')?.classList.add('hidden');
         byId('guestEmptyState')?.classList.add('hidden');
         byId('loggedInDayBar')?.classList.remove('hidden');
@@ -880,7 +909,6 @@ async function applyAuthState() {
         byId('guestSystemCard')?.classList.remove('hidden');
         byId('guestEmptyState')?.classList.remove('hidden');
 
-        // Populate guest day dropdown and weather card
         const select = byId('guestForecastDay');
         if (select) {
             const today = todayPK();
@@ -900,7 +928,7 @@ async function applyAuthState() {
 }
 
 // ------------------------------------------
-// 8. EXCEL EXPORT & AUTH MODAL
+// 8. EXCEL EXPORT, TEST TOAST, THEME & MODAL
 // ------------------------------------------
 async function exportExcel() {
     if (!window.XLSX) return;
@@ -977,31 +1005,25 @@ function syncThemeButtonUI() {
     const isDark = document.documentElement.classList.contains('dark');
     const icon = byId('themeToggleIcon');
     const label = byId('themeToggleLabel');
-    if (icon) {
-        icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
-    }
-    if (label) {
-        label.textContent = isDark ? 'Light' : 'Dark';
-    }
+    if (icon) icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
+    if (label) label.textContent = isDark ? 'Light' : 'Dark';
 }
 
 function toggleTheme() {
     const isDark = document.documentElement.classList.toggle('dark');
     localStorage.setItem('solar_theme', isDark ? 'dark' : 'light');
     syncThemeButtonUI();
-    if (latestPrediction?.hourly) {
-        renderChart(latestPrediction.hourly);
-    }
+    if (latestPrediction?.hourly) renderChart(latestPrediction.hourly);
 }
 
 // ------------------------------------------
 // 9. INITIALIZATION
 // ------------------------------------------
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
     syncThemeButtonUI();
     byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
     byId('guestForecastDay')?.addEventListener('change', e => updateWeatherCard(e.target.value));
-    // Clock
+
     const updateClock = () => {
         setText('current_time_display', new Intl.DateTimeFormat('en-US', {
             timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit'
@@ -1010,113 +1032,105 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateClock();
     setInterval(updateClock, 30000);
 
-    // Nav tabs
     document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
     byId('brandLink')?.addEventListener('click', e => { e.preventDefault(); switchView('dashboard'); });
 
-    // Auth modal bindings
     byId('openLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
     byId('openRegisterBtn')?.addEventListener('click', () => openAuthModal('register'));
     byId('closeAuthModalBtn')?.addEventListener('click', () => byId('authModal')?.classList.add('hidden'));
     byId('tabLoginMode')?.addEventListener('click', () => setAuthModalMode('login'));
     byId('tabRegisterMode')?.addEventListener('click', () => setAuthModalMode('register'));
 
-    // Login submit
+    // Firebase Login
     byId('loginForm')?.addEventListener('submit', async e => {
         e.preventDefault();
         setText('loginError', '');
         try {
-            const res = await fetch(`${API_BASE}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    username: byId('loginUsername').value,
-                    password: byId('loginPassword').value
-                })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.detail || 'Sign in failed.');
-            localStorage.setItem(TOKEN_KEY, data.token);
-            currentUser = data.user;
+            const email = toAuthEmail(byId('loginUsername').value);
+            const password = byId('loginPassword').value;
+            await signInWithEmailAndPassword(auth, email, password);
             byId('authModal')?.classList.add('hidden');
-            await applyAuthState();
         } catch (err) {
-            setText('loginError', err.message);
+            setText('loginError', 'Invalid email/username or password.');
         }
     });
 
-    // Register submit
+    // Firebase Register
     byId('registerForm')?.addEventListener('submit', async e => {
         e.preventDefault();
         setText('registerError', '');
         try {
+            await fetchAndApplySiteConfig();
+            if (!siteConfig.registration_enabled) {
+                throw new Error('New user registrations are currently disabled by the administrator.');
+            }
+            const rawInput = byId('regUsername').value.trim();
+            const email = toAuthEmail(rawInput);
+            const username = toDisplayUsername(rawInput);
+            const password = byId('regPassword').value;
             const alertsChecked = byId('regAlerts').checked;
             if (alertsChecked && 'Notification' in window && Notification.permission === 'default') {
                 Notification.requestPermission().catch(() => {});
             }
-            const res = await fetch(`${API_BASE}/api/auth/register`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    username: byId('regUsername').value,
-                    password: byId('regPassword').value,
-                    system_name: byId('regSystemName').value,
-                    capacity_kwp: Number(byId('regCapacity').value),
-                    inverter_kw: Number(byId('regInverter').value),
-                    daily_consumption_kwh: Number(byId('regConsumption').value),
-                    alerts_enabled: alertsChecked
-                })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.detail || 'Registration failed.');
-            localStorage.setItem(TOKEN_KEY, data.token);
-            currentUser = data.user;
+
+            const cred = await createUserWithEmailAndPassword(auth, email, password);
+            const userDoc = {
+                uid: cred.user.uid,
+                username,
+                email,
+                role: 'user',
+                is_active: true,
+                system_name: byId('regSystemName').value.trim() || 'Home Solar',
+                capacity_kwp: Number(byId('regCapacity').value),
+                inverter_kw: Number(byId('regInverter').value),
+                daily_consumption_kwh: Number(byId('regConsumption').value),
+                alerts_enabled: alertsChecked,
+                registered_at: todayPK(),
+                created_at: new Date().toISOString(),
+                prediction_count: 0
+            };
+            await setDoc(doc(db, 'users', cred.user.uid), userDoc);
+            currentUser = userDoc;
             byId('authModal')?.classList.add('hidden');
             await applyAuthState();
         } catch (err) {
-            setText('registerError', err.message);
+            setText('registerError', err.message || 'Registration failed.');
         }
     });
 
-    // Logout
+    // Firebase Logout
     byId('logoutBtn')?.addEventListener('click', async () => {
-        await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', headers: authHeaders() }).catch(() => {});
-        localStorage.removeItem(TOKEN_KEY);
+        await signOut(auth);
         currentUser = null;
         await applyAuthState();
     });
 
-    // Profile save
+    // Profile Update
     byId('profileForm')?.addEventListener('submit', async e => {
         e.preventDefault();
+        if (!currentUser) return;
         const alertsChecked = byId('profAlertsEnabled').checked;
         if (alertsChecked && 'Notification' in window && Notification.permission === 'default') {
             Notification.requestPermission().catch(() => {});
         }
-        const res = await fetch(`${API_BASE}/api/profile`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', ...authHeaders() },
-            body: JSON.stringify({
-                system_name: byId('profSystemName').value,
-                capacity_kwp: Number(byId('profCapacity').value),
-                inverter_kw: Number(byId('profInverter').value),
-                daily_consumption_kwh: Number(byId('profConsumption').value),
-                alerts_enabled: alertsChecked
-            })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-            currentUser = data.user;
-            setText('profileStatusMsg', 'Settings saved.');
-            setText('loggedInSystemSummary', `${currentUser.system_name} · ${fmt(currentUser.capacity_kwp, 1)} kWp / ${fmt(currentUser.inverter_kw, 1)} kW`);
-            await evaluateAlerts(currentUser.capacity_kwp, currentUser.inverter_kw, currentUser.alerts_enabled);
-            await loadLoggedInDayForecast(addDays(todayPK(), selectedDayOffset));
-        }
+        const updates = {
+            system_name: byId('profSystemName').value.trim(),
+            capacity_kwp: Number(byId('profCapacity').value),
+            inverter_kw: Number(byId('profInverter').value),
+            daily_consumption_kwh: Number(byId('profConsumption').value),
+            alerts_enabled: alertsChecked
+        };
+        await updateDoc(doc(db, 'users', currentUser.uid), updates);
+        currentUser = { ...currentUser, ...updates };
+        setText('profileStatusMsg', 'Settings saved.');
+        setText('loggedInSystemSummary', `${currentUser.system_name} · ${fmt(currentUser.capacity_kwp, 1)} kWp / ${fmt(currentUser.inverter_kw, 1)} kW`);
+        await evaluateAlerts(currentUser.capacity_kwp, currentUser.inverter_kw, currentUser.alerts_enabled);
+        await loadLoggedInDayForecast(addDays(todayPK(), selectedDayOffset));
     });
 
-    // Guest prediction submit (waits for user to click Predict)
+    // Guest Prediction Submit
     byId('guestPredictionForm')?.addEventListener('submit', async e => {
         e.preventDefault();
         setText('guestErrorMsg', '');
@@ -1132,6 +1146,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const targetDate = byId('guestForecastDay').value || todayPK();
 
             await ensureForecastBundles();
+            updateWeatherCard(targetDate);
             const pred = await apiPredict(targetDate, cap, inv);
             renderDashboard(pred, cons);
             await evaluateAlerts(cap, inv, true);
@@ -1147,38 +1162,57 @@ document.addEventListener('DOMContentLoaded', async () => {
     byId('testNotificationBtn')?.addEventListener('click', triggerTestNotification);
     byId('refreshAdminBtn')?.addEventListener('click', loadAdminView);
 
+    // Admin Site Settings
     byId('adminSettingsForm')?.addEventListener('submit', async e => {
         e.preventDefault();
-        const res = await fetch(`${API_BASE}/api/admin/settings`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', ...authHeaders() },
-            body: JSON.stringify({
-                maintenance_mode: byId('adminMaintenanceMode').checked,
-                registration_enabled: byId('adminRegistrationEnabled').checked,
-                drop_threshold_pct: Number(byId('adminDropThreshold').value),
-                announcement: byId('adminAnnouncement').value
-            })
-        });
-        if (res.ok) {
-            setText('adminSettingsMsg', 'Settings saved.');
-            await fetchAndApplySiteConfig();
-            showToast({ type: 'info', icon: 'fa-check', title: 'Site Settings Updated', message: 'Configuration saved.' });
-        }
+        if (!currentUser || currentUser.role !== 'admin') return;
+        const newSettings = {
+            maintenance_mode: byId('adminMaintenanceMode').checked,
+            registration_enabled: byId('adminRegistrationEnabled').checked,
+            drop_threshold_pct: Number(byId('adminDropThreshold').value),
+            announcement: byId('adminAnnouncement').value.trim()
+        };
+        await setDoc(doc(db, 'site_settings', 'config'), newSettings, { merge: true });
+        setText('adminSettingsMsg', 'Settings saved.');
+        await fetchAndApplySiteConfig();
+        showToast({ type: 'info', icon: 'fa-check', title: 'Site Settings Updated', message: 'Saved to Firestore.' });
     });
 
-    // Check existing session
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (token) {
-        try {
-            const res = await fetch(`${API_BASE}/api/auth/me`, { headers: authHeaders() });
-            if (res.ok) {
-                const data = await res.json();
-                currentUser = data.user;
+    // Auth State Listener
+    onAuthStateChanged(auth, async fbUser => {
+        if (fbUser) {
+            const userSnap = await getDoc(doc(db, 'users', fbUser.uid));
+            if (userSnap.exists()) {
+                const data = userSnap.data();
+                if (data.is_active === false) {
+                    await signOut(auth);
+                    currentUser = null;
+                    showToast({ type: 'danger', icon: 'fa-ban', title: 'Account Suspended', message: 'Contact an administrator.' });
+                } else {
+                    currentUser = { uid: fbUser.uid, ...data };
+                }
             } else {
-                localStorage.removeItem(TOKEN_KEY);
+                // Fallback if Auth user exists without Firestore profile doc
+                currentUser = {
+                    uid: fbUser.uid,
+                    username: toDisplayUsername(fbUser.email),
+                    email: fbUser.email,
+                    role: 'user',
+                    is_active: true,
+                    system_name: 'My Solar System',
+                    capacity_kwp: 5.0,
+                    inverter_kw: 5.0,
+                    daily_consumption_kwh: 12.0,
+                    alerts_enabled: true,
+                    registered_at: todayPK(),
+                    created_at: new Date().toISOString(),
+                    prediction_count: 0
+                };
+                await setDoc(doc(db, 'users', fbUser.uid), currentUser);
             }
-        } catch (_) {}
-    }
-
-    await applyAuthState();
+        } else {
+            currentUser = null;
+        }
+        await applyAuthState();
+    });
 });
