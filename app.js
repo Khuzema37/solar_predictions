@@ -183,16 +183,43 @@ function analyzeHourly(hourly, capacityKwp) {
 }
 
 // ------------------------------------------
-// 3. SMART ALERTS (DROP + PEAK APPLIANCES)
+// 3. SMART TOAST NOTIFICATIONS
 // ------------------------------------------
+function showToast({ type = 'info', icon = 'fa-bolt', title, message, durationMs = 7500 }) {
+    const container = byId('toastContainer');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+        <i class="fa-solid ${icon} mt-0.5 shrink-0"></i>
+        <div class="flex-1 min-w-0">
+            <p class="font-semibold">${escapeHtml(title)}</p>
+            <p class="text-xs opacity-90 mt-0.5">${escapeHtml(message)}</p>
+        </div>
+        <button type="button" class="text-xs opacity-60 hover:opacity-100 ml-1 shrink-0" aria-label="Close">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    `;
+
+    const dismiss = () => {
+        if (!toast.parentElement) return;
+        toast.classList.add('toast-leaving');
+        setTimeout(() => toast.remove(), 200);
+    };
+
+    toast.querySelector('button')?.addEventListener('click', dismiss);
+    container.appendChild(toast);
+
+    if (durationMs > 0) {
+        setTimeout(dismiss, durationMs);
+    }
+}
+
 async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
     const container = byId('alertsSection');
-    if (!container) return;
-    if (!alertsEnabled) {
-        container.classList.add('hidden');
-        container.replaceChildren();
-        return;
-    }
+    if (container) container.classList.add('hidden');
+    if (!alertsEnabled) return;
 
     const today = todayPK();
     const tomorrow = addDays(today, 1);
@@ -203,7 +230,6 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
             apiPredict(tomorrow, capacity, inverter)
         ]);
 
-        const alerts = [];
         const todayStats = analyzeHourly(todayPred.hourly, capacity);
         const tomStats = analyzeHourly(tomorrowPred.hourly, capacity);
 
@@ -212,42 +238,37 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
         const tomDrop = tomStats.reductionPct >= 25 || dayOverDayDrop >= 25 || tomStats.avgCloud >= 50 || Number(tomorrowPred.outlook?.precipitation_mm) >= 2;
 
         if (todayDrop) {
-            alerts.push({
-                cls: 'danger',
+            showToast({
+                type: 'danger',
                 icon: 'fa-triangle-exclamation',
-                text: `Major reduction expected today (${today}): ~${fmt(todayStats.totalKwh, 1)} kWh (~${fmt(todayStats.reductionPct, 0)}% below clear-sky). Best heavy-appliance hours: ${todayStats.peakWindow}.`
+                title: `Low Solar Today (~${fmt(todayStats.totalKwh, 1)} kWh)`,
+                message: `-${fmt(todayStats.reductionPct, 0)}% output. Peak hours: ${todayStats.peakWindow}.`
             });
         }
         if (tomDrop) {
-            alerts.push({
-                cls: 'warning',
+            showToast({
+                type: 'warning',
                 icon: 'fa-cloud-rain',
-                text: `Major reduction expected tomorrow (${tomorrow}): ~${fmt(tomStats.totalKwh, 1)} kWh. Run heavy appliances during ${tomStats.peakWindow}.`
+                title: `Low Solar Tomorrow (~${fmt(tomStats.totalKwh, 1)} kWh)`,
+                message: `Run heavy appliances during ${tomStats.peakWindow}.`
             });
         }
         if (!todayDrop && !tomDrop) {
-            alerts.push({
-                cls: 'info',
-                icon: 'fa-bolt',
-                text: `Normal solar production expected. Best hours for heavy appliances: Today ${todayStats.peakWindow} · Tomorrow ${tomStats.peakWindow}.`
+            showToast({
+                type: 'info',
+                icon: 'fa-sun',
+                title: 'Peak Appliance Hours',
+                message: `Today: ${todayStats.peakWindow} · Tomorrow: ${tomStats.peakWindow}`
             });
         }
-
-        container.innerHTML = alerts.map(a => `
-            <div class="alert-banner ${a.cls}">
-                <i class="fa-solid ${a.icon} mt-0.5"></i>
-                <span>${escapeHtml(a.text)}</span>
-            </div>
-        `).join('');
-        container.classList.remove('hidden');
 
         if ((todayDrop || tomDrop) && 'Notification' in window && Notification.permission === 'granted') {
             const key = `notified_${today}_${capacity}`;
             if (!sessionStorage.getItem(key)) {
                 const msg = todayDrop
-                    ? `Today's solar output is reduced (~${fmt(todayStats.totalKwh, 1)} kWh). Peak appliance window: ${todayStats.peakWindow}.`
-                    : `Tomorrow's solar output is reduced (~${fmt(tomStats.totalKwh, 1)} kWh). Peak appliance window: ${tomStats.peakWindow}.`;
-                new Notification('Solar Production Alert', { body: msg });
+                    ? `Low solar today (~${fmt(todayStats.totalKwh, 1)} kWh). Peak: ${todayStats.peakWindow}.`
+                    : `Low solar tomorrow (~${fmt(tomStats.totalKwh, 1)} kWh). Peak: ${tomStats.peakWindow}.`;
+                new Notification('Solar Alert', { body: msg });
                 sessionStorage.setItem(key, '1');
             }
         }
@@ -665,40 +686,26 @@ async function exportExcel() {
 }
 
 async function triggerTestNotification() {
-    if (currentView !== 'dashboard') {
-        switchView('dashboard');
-    }
-
-    const alertsSection = byId('alertsSection');
     const peakText = byId('resultPeakWindow')?.textContent;
     const peakWindow = peakText && peakText !== '--' ? peakText : '11:00–14:00';
     const sampleDropKwh = currentUser ? fmt(currentUser.capacity_kwp * 2.3, 1) : '11.5';
-    const message = `Test Alert: Major production reduction (~${sampleDropKwh} kWh) simulated for tomorrow due to cloud cover. Best heavy-appliance hours: ${peakWindow}.`;
 
-    if (alertsSection) {
-        const existingTest = byId('testAlertBanner');
-        if (existingTest) existingTest.remove();
-
-        const banner = document.createElement('div');
-        banner.id = 'testAlertBanner';
-        banner.className = 'alert-banner warning justify-between';
-        banner.innerHTML = `
-            <div class="flex items-start gap-2.5">
-                <i class="fa-solid fa-bell mt-0.5"></i>
-                <span>${escapeHtml(message)}</span>
-            </div>
-            <button type="button" class="text-xs font-semibold underline ml-3 shrink-0" onclick="this.parentElement.remove()">Dismiss</button>
-        `;
-        alertsSection.prepend(banner);
-        alertsSection.classList.remove('hidden');
-    }
+    showToast({
+        type: 'warning',
+        icon: 'fa-bell',
+        title: `Test Alert: Low Solar Tomorrow (~${sampleDropKwh} kWh)`,
+        message: `Run heavy appliances during ${peakWindow}.`,
+        durationMs: 7500
+    });
 
     if ('Notification' in window) {
         if (Notification.permission === 'default') {
             await Notification.requestPermission().catch(() => {});
         }
         if (Notification.permission === 'granted') {
-            new Notification('Solar Forecast — Test Alert', { body: message });
+            new Notification('Test Solar Alert', {
+                body: `Low solar tomorrow (~${sampleDropKwh} kWh). Peak hours: ${peakWindow}.`
+            });
         }
     }
 }

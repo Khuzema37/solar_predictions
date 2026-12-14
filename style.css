@@ -260,13 +260,73 @@ a:hover .sun-brand-icon {
     transform: rotate(25deg) scale(1.06);
 }
 
+@keyframes toastIn {
+    from {
+        opacity: 0;
+        transform: translateX(24px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes toastOut {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+}
+
+.toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+    background: #ffffff;
+    box-shadow: 0 10px 25px -5px rgba(17, 24, 39, 0.12), 0 4px 10px -4px rgba(17, 24, 39, 0.06);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    animation: toastIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast.toast-leaving {
+    animation: toastOut 0.2s ease-in forwards;
+}
+
+.toast.warning {
+    border-color: #fcd34d;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.toast.danger {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.toast.info {
+    border-color: #e2e8f0;
+    background: #ffffff;
+    color: #1f2937;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .animate-view,
     .animate-stagger-1,
     .animate-stagger-2,
     .animate-stagger-3,
     .animate-modal,
-    .alert-banner {
+    .alert-banner,
+    .toast {
         animation: none !important;
     }
     .card,
