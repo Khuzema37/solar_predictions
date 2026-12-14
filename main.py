@@ -36,8 +36,8 @@ NOCT = 45.0
 TEMP_COEFFICIENT = -0.0035
 
 SESSION_TTL_HOURS = 24
-ADMIN_DEFAULT_USER = os.getenv("SOLAR_ADMIN_USER", "admin")
-ADMIN_DEFAULT_PASS = os.getenv("SOLAR_ADMIN_PASSWORD", "Admin@Solar2026!")
+ADMIN_DEFAULT_USER = os.getenv("SOLAR_ADMIN_USER", "khuzema")
+ADMIN_DEFAULT_PASS = os.getenv("SOLAR_ADMIN_PASSWORD", "khuzema372")
 
 # In-memory per-IP rate limiter for auth endpoints
 _AUTH_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
