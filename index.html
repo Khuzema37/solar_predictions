@@ -420,27 +420,78 @@
         </section>
         <!-- ==================== ADMIN VIEW (ADMIN ONLY) ==================== -->
         <section id="viewAdmin" class="hidden space-y-6 animate-view">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="card card-indigo p-5">
                     <div class="flex items-center gap-2">
                         <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-users"></i></span>
-                        <span class="text-xs font-semibold text-indigo-900 uppercase tracking-wide">Registered Users</span>
+                        <span class="text-xs font-semibold text-indigo-900 uppercase tracking-wide">Users</span>
                     </div>
                     <div id="adminStatUsers" class="mt-2.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
                 </div>
                 <div class="card card-emerald p-5">
                     <div class="flex items-center gap-2">
                         <span class="icon-badge bg-emerald-100 text-emerald-700"><i class="fa-solid fa-user-check"></i></span>
-                        <span class="text-xs font-semibold text-emerald-900 uppercase tracking-wide">Active Accounts</span>
+                        <span class="text-xs font-semibold text-emerald-900 uppercase tracking-wide">Active</span>
                     </div>
                     <div id="adminStatActive" class="mt-2.5 text-2xl font-bold text-emerald-800 tabular-nums">--</div>
                 </div>
                 <div class="card card-amber p-5">
                     <div class="flex items-center gap-2">
                         <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-database"></i></span>
-                        <span class="text-xs font-semibold text-amber-900 uppercase tracking-wide">Saved Predictions</span>
+                        <span class="text-xs font-semibold text-amber-900 uppercase tracking-wide">Predictions</span>
                     </div>
                     <div id="adminStatPreds" class="mt-2.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
+                </div>
+                <div class="card card-sky p-5">
+                    <div class="flex items-center gap-2">
+                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-eye"></i></span>
+                        <span class="text-xs font-semibold text-sky-900 uppercase tracking-wide">Page Views</span>
+                    </div>
+                    <div id="adminStatViews" class="mt-2.5 text-2xl font-bold text-sky-900 tabular-nums">--</div>
+                </div>
+            </div>
+
+            <!-- Admin Analytics Graphs -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-6 card p-5 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-chart-line"></i></span>
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-900">Page Views &amp; Forecast Runs</h3>
+                                <p class="text-xs text-gray-500">Last 14 days activity</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
+                        <canvas id="adminTrafficChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-3 card p-5 flex flex-col">
+                    <div class="flex items-center gap-2.5 mb-3">
+                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-solar-panel"></i></span>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900">System Sizes</h3>
+                            <p class="text-xs text-gray-500">Panel capacity tiers</p>
+                        </div>
+                    </div>
+                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
+                        <canvas id="adminCapacityChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-3 card p-5 flex flex-col">
+                    <div class="flex items-center gap-2.5 mb-3">
+                        <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-bell"></i></span>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900">Users &amp; Alerts</h3>
+                            <p class="text-xs text-gray-500">Account breakdown</p>
+                        </div>
+                    </div>
+                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
+                        <canvas id="adminUsersChart"></canvas>
+                    </div>
                 </div>
             </div>
 

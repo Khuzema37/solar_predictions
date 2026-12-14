@@ -20,7 +20,8 @@ import {
     collection,
     getDocs,
     query,
-    orderBy
+    orderBy,
+    increment
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -74,6 +75,22 @@ let forecastBundles = {};
 let selectedDayOffset = 0;
 let latestPrediction = null;
 let yieldChartInstance = null;
+let adminTrafficChart = null;
+let adminCapacityChart = null;
+let adminUsersChart = null;
+let lastAdminData = null;
+
+async function trackAnalytics(field) {
+    try {
+        const today = todayPK();
+        await setDoc(doc(db, 'analytics_daily', today), {
+            date: today,
+            [field]: increment(1)
+        }, { merge: true });
+    } catch (_) {
+        // Silently ignore if Firestore rules haven't enabled analytics_daily yet
+    }
+}
 
 const WEATHER_VARIABLES = [
     'temperature_2m', 'relative_humidity_2m', 'cloud_cover',
@@ -235,6 +252,7 @@ async function apiPredict(date, capacity, inverter) {
     });
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(payload.detail || `Prediction error (${res.status})`);
+    trackAnalytics('predictions_run');
     return payload;
 }
 
@@ -767,6 +785,126 @@ async function fetchAndApplySiteConfig() {
     }
 }
 
+function renderAdminCharts(users, dailyAnalytics) {
+    lastAdminData = { users, dailyAnalytics };
+    const isDark = document.documentElement.classList.contains('dark');
+    const tickColor = isDark ? '#94a3b8' : '#64748b';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)';
+
+    // 1. Page Views & Forecast Runs (Last 14 Days)
+    const today = todayPK();
+    const byDate = Object.fromEntries(dailyAnalytics.map(d => [d.date, d]));
+    const labels14 = [];
+    const viewsData = [];
+    const predsData = [];
+    for (let i = 13; i >= 0; i--) {
+        const d = addDays(today, -i);
+        labels14.push(d.slice(5));
+        viewsData.push(Number(byDate[d]?.page_views || 0));
+        predsData.push(Number(byDate[d]?.predictions_run || 0));
+    }
+
+    const trafficCanvas = byId('adminTrafficChart');
+    if (trafficCanvas) {
+        if (adminTrafficChart) adminTrafficChart.destroy();
+        adminTrafficChart = new Chart(trafficCanvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: labels14,
+                datasets: [
+                    {
+                        label: 'Page Views',
+                        data: viewsData,
+                        borderColor: '#0284c7',
+                        backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: 2.5
+                    },
+                    {
+                        label: 'Predictions Run',
+                        data: predsData,
+                        borderColor: '#d97706',
+                        backgroundColor: 'rgba(217, 119, 6, 0.08)',
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.35,
+                        pointRadius: 2.5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top', labels: { color: tickColor, boxWidth: 12, font: { size: 11 } } } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 } } },
+                    y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, precision: 0, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    // 2. System Capacity Tiers (Doughnut)
+    const small = users.filter(u => Number(u.capacity_kwp) < 5).length;
+    const medium = users.filter(u => Number(u.capacity_kwp) >= 5 && Number(u.capacity_kwp) <= 10).length;
+    const large = users.filter(u => Number(u.capacity_kwp) > 10).length;
+
+    const capCanvas = byId('adminCapacityChart');
+    if (capCanvas) {
+        if (adminCapacityChart) adminCapacityChart.destroy();
+        adminCapacityChart = new Chart(capCanvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: ['< 5 kWp', '5–10 kWp', '> 10 kWp'],
+                datasets: [{
+                    data: [small, medium, large],
+                    backgroundColor: ['#38bdf8', '#f59e0b', '#10b981'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: { legend: { position: 'bottom', labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } } }
+            }
+        });
+    }
+
+    // 3. Users & Alerts Breakdown (Bar)
+    const activeCount = users.filter(u => u.is_active !== false).length;
+    const suspendedCount = users.length - activeCount;
+    const alertsOnCount = users.filter(u => u.alerts_enabled !== false).length;
+
+    const usersCanvas = byId('adminUsersChart');
+    if (usersCanvas) {
+        if (adminUsersChart) adminUsersChart.destroy();
+        adminUsersChart = new Chart(usersCanvas.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Active', 'Suspended', 'Alerts On'],
+                datasets: [{
+                    label: 'Accounts',
+                    data: [activeCount, suspendedCount, alertsOnCount],
+                    backgroundColor: ['#10b981', '#ef4444', '#0d9488'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 } } },
+                    y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, precision: 0, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+}
+
 async function loadAdminView() {
     if (!currentUser || currentUser.role !== 'admin') return;
     try {
@@ -774,10 +912,20 @@ async function loadAdminView() {
         const users = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
         users.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
 
+        let dailyAnalytics = [];
+        try {
+            const analyticsSnap = await getDocs(collection(db, 'analytics_daily'));
+            dailyAnalytics = analyticsSnap.docs.map(d => d.data());
+        } catch (_) {}
+
+        const totalViews = dailyAnalytics.reduce((sum, d) => sum + Number(d.page_views || 0), 0);
         const totalPreds = users.reduce((sum, u) => sum + Number(u.prediction_count || 0), 0);
         setText('adminStatUsers', users.length);
         setText('adminStatActive', users.filter(u => u.is_active !== false).length);
         setText('adminStatPreds', totalPreds);
+        setText('adminStatViews', totalViews);
+
+        renderAdminCharts(users, dailyAnalytics);
 
         byId('adminMaintenanceMode').checked = Boolean(siteConfig.maintenance_mode);
         byId('adminRegistrationEnabled').checked = siteConfig.registration_enabled !== false;
@@ -1014,6 +1162,7 @@ function toggleTheme() {
     localStorage.setItem('solar_theme', isDark ? 'dark' : 'light');
     syncThemeButtonUI();
     if (latestPrediction?.hourly) renderChart(latestPrediction.hourly);
+    if (lastAdminData && currentView === 'admin') renderAdminCharts(lastAdminData.users, lastAdminData.dailyAnalytics);
 }
 
 // ------------------------------------------
@@ -1021,6 +1170,7 @@ function toggleTheme() {
 // ------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
     syncThemeButtonUI();
+    trackAnalytics('page_views');
     byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
     byId('guestForecastDay')?.addEventListener('change', e => updateWeatherCard(e.target.value));
 
