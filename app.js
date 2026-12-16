@@ -781,10 +781,19 @@ async function loadHistoryView() {
 // ------------------------------------------
 function switchView(viewName) {
     currentView = viewName;
-    ['viewDashboard', 'viewHistory', 'viewProfile', 'viewAdmin'].forEach(id => byId(id)?.classList.add('hidden'));
+    [
+        'viewDashboard', 'viewHistory', 'viewProfile', 'viewAdmin',
+        'viewGuide', 'viewAbout', 'viewContact', 'viewPrivacy'
+    ].forEach(id => byId(id)?.classList.add('hidden'));
+
     document.querySelectorAll('.nav-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.view === viewName);
     });
+    document.querySelectorAll('.mobile-nav-item[data-view]').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.view === viewName);
+    });
+
+    closeMobileSidebar();
 
     if (viewName === 'dashboard') byId('viewDashboard')?.classList.remove('hidden');
     if (viewName === 'history') {
@@ -799,6 +808,25 @@ function switchView(viewName) {
         byId('viewAdmin')?.classList.remove('hidden');
         loadAdminView();
     }
+    if (viewName === 'guide') byId('viewGuide')?.classList.remove('hidden');
+    if (viewName === 'about') byId('viewAbout')?.classList.remove('hidden');
+    if (viewName === 'contact') byId('viewContact')?.classList.remove('hidden');
+    if (viewName === 'privacy') byId('viewPrivacy')?.classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function openMobileSidebar() {
+    byId('mobileSidebar')?.classList.add('open');
+    byId('mobileSidebarBackdrop')?.classList.remove('hidden');
+    byId('mobileMenuOpenBtn')?.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeMobileSidebar() {
+    byId('mobileSidebar')?.classList.remove('open');
+    byId('mobileSidebarBackdrop')?.classList.add('hidden');
+    byId('mobileMenuOpenBtn')?.setAttribute('aria-expanded', 'false');
+    document.body.style.overflow = '';
 }
 
 async function fetchAndApplySiteConfig() {
@@ -826,9 +854,9 @@ async function fetchAndApplySiteConfig() {
     }
 
     const regBtn = byId('openRegisterBtn');
-    if (regBtn) {
-        regBtn.classList.toggle('hidden', !siteConfig.registration_enabled);
-    }
+    const mobileRegBtn = byId('mobileOpenRegisterBtn');
+    if (regBtn) regBtn.classList.toggle('hidden', !siteConfig.registration_enabled);
+    if (mobileRegBtn) mobileRegBtn.classList.toggle('hidden', !siteConfig.registration_enabled);
 }
 
 function renderAdminCharts(users, dailyAnalytics) {
@@ -1079,6 +1107,12 @@ async function applyAuthState() {
         byId('navAdminTab')?.classList.toggle('hidden', currentUser.role !== 'admin');
         setText('navUsername', currentUser.role === 'admin' ? `${currentUser.username} (Admin)` : currentUser.username);
 
+        byId('mobileGuestAuthActions')?.classList.add('hidden');
+        byId('mobileUserAuthActions')?.classList.remove('hidden');
+        byId('mobileNavProfileTab')?.classList.remove('hidden');
+        byId('mobileNavAdminTab')?.classList.toggle('hidden', currentUser.role !== 'admin');
+        setText('mobileNavUsername', currentUser.role === 'admin' ? `${currentUser.username} (Admin)` : currentUser.username);
+
         byId('guestSystemCard')?.classList.add('hidden');
         byId('guestEmptyState')?.classList.add('hidden');
         byId('loggedInDayBar')?.classList.remove('hidden');
@@ -1098,6 +1132,11 @@ async function applyAuthState() {
         byId('userAuthActions')?.classList.add('hidden');
         byId('navProfileTab')?.classList.add('hidden');
         byId('navAdminTab')?.classList.add('hidden');
+
+        byId('mobileGuestAuthActions')?.classList.remove('hidden');
+        byId('mobileUserAuthActions')?.classList.add('hidden');
+        byId('mobileNavProfileTab')?.classList.add('hidden');
+        byId('mobileNavAdminTab')?.classList.add('hidden');
 
         byId('loggedInDayBar')?.classList.add('hidden');
         byId('alertsSection')?.classList.add('hidden');
@@ -1202,8 +1241,12 @@ function syncThemeButtonUI() {
     const isDark = document.documentElement.classList.contains('dark');
     const icon = byId('themeToggleIcon');
     const label = byId('themeToggleLabel');
+    const mIcon = byId('mobileThemeIcon');
+    const mLabel = byId('mobileThemeLabel');
     if (icon) icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
     if (label) label.textContent = isDark ? 'Light' : 'Dark';
+    if (mIcon) mIcon.className = isDark ? 'fa-solid fa-sun w-4 text-center text-amber-400' : 'fa-solid fa-moon w-4 text-center text-indigo-500';
+    if (mLabel) mLabel.textContent = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
 }
 
 function toggleTheme() {
@@ -1234,7 +1277,32 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
+    document.querySelectorAll('.mobile-nav-item[data-view], .footer-nav-link[data-view]').forEach(btn => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
     byId('brandLink')?.addEventListener('click', e => { e.preventDefault(); switchView('dashboard'); });
+
+    byId('mobileMenuOpenBtn')?.addEventListener('click', openMobileSidebar);
+    byId('mobileMenuCloseBtn')?.addEventListener('click', closeMobileSidebar);
+    byId('mobileSidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+    byId('mobileThemeToggleBtn')?.addEventListener('click', () => { toggleTheme(); closeMobileSidebar(); });
+    byId('mobileTestNotificationBtn')?.addEventListener('click', () => { triggerTestNotification(); closeMobileSidebar(); });
+    byId('mobileOpenLoginBtn')?.addEventListener('click', () => { closeMobileSidebar(); openAuthModal('login'); });
+    byId('mobileOpenRegisterBtn')?.addEventListener('click', () => { closeMobileSidebar(); openAuthModal('register'); });
+    byId('mobileLogoutBtn')?.addEventListener('click', async () => {
+        closeMobileSidebar();
+        await signOut(auth);
+        currentUser = null;
+        await applyAuthState();
+    });
+
+    byId('contactForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = byId('contactName')?.value.trim() || 'User';
+        setText('contactStatusMsg', 'Thank you! Your message has been recorded.');
+        showToast({ type: 'info', icon: 'fa-envelope-circle-check', title: 'Message Sent', message: `Thanks ${name}, we received your inquiry.` });
+        e.target.reset();
+    });
 
     byId('openLoginBtn')?.addEventListener('click', () => openAuthModal('login'));
     byId('openRegisterBtn')?.addEventListener('click', () => openAuthModal('register'));

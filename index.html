@@ -37,26 +37,36 @@
     <!-- Clean Top Navigation -->
     <header class="site-header sticky top-0 z-30">
         <div
-            class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 md:py-0 md:min-h-[64px] flex flex-wrap items-center justify-between gap-2 md:gap-4">
-            <a href="#" id="brandLink"
-                class="flex items-center gap-2 text-gray-900 font-semibold text-sm sm:text-base tracking-tight shrink-0">
-                <span
-                    class="sun-brand-icon w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
-                    <i class="fa-solid fa-sun text-sm"></i>
-                </span>
-                <span>Solar Forecast</span>
-            </a>
+            class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[60px] md:min-h-[64px] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 shrink-0">
+                <button type="button" id="mobileMenuOpenBtn"
+                    class="md:hidden btn-secondary w-9 h-9 flex items-center justify-center rounded-lg"
+                    aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileSidebar">
+                    <i class="fa-solid fa-bars text-sm"></i>
+                </button>
+                <a href="#" id="brandLink"
+                    class="flex items-center gap-2 text-gray-900 font-semibold text-sm sm:text-base tracking-tight shrink-0">
+                    <span
+                        class="sun-brand-icon w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+                        <i class="fa-solid fa-sun text-sm"></i>
+                    </span>
+                    <span>Solar Forecast</span>
+                </a>
+            </div>
 
-            <nav class="w-full md:w-auto order-3 md:order-2 flex items-center gap-1 overflow-x-auto no-scrollbar border-t border-gray-100 pt-2 md:border-t-0 md:pt-0"
-                aria-label="Main navigation">
+            <nav class="hidden md:flex items-center gap-1 overflow-x-auto no-scrollbar" aria-label="Main navigation">
                 <button type="button" class="nav-tab active" data-view="dashboard">Dashboard</button>
                 <button type="button" class="nav-tab" data-view="history">History</button>
                 <button type="button" id="navProfileTab" class="nav-tab hidden" data-view="profile">Profile</button>
                 <button type="button" id="navAdminTab" class="nav-tab hidden" data-view="admin">Admin</button>
+                <button type="button" class="nav-tab" data-view="guide">Guide</button>
+                <button type="button" class="nav-tab" data-view="about">About</button>
+                <button type="button" class="nav-tab" data-view="contact">Contact</button>
+                <button type="button" class="nav-tab" data-view="privacy">Privacy</button>
             </nav>
 
-            <div class="order-2 md:order-3 flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-                <span class="hidden lg:inline text-xs text-gray-500 font-medium tabular-nums">
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <span class="hidden xl:inline text-xs text-gray-500 font-medium tabular-nums">
                     Bahawalpur &middot; <span id="current_time_display">--:--</span>
                 </span>
 
@@ -68,27 +78,110 @@
                 </button>
 
                 <button type="button" id="testNotificationBtn"
-                    class="btn-secondary px-2.5 py-1.5 text-xs flex items-center gap-1.5"
+                    class="hidden sm:flex btn-secondary px-2.5 py-1.5 text-xs items-center gap-1.5"
                     title="Send a test solar notification">
                     <i class="fa-regular fa-bell text-amber-600"></i>
-                    <span class="hidden sm:inline">Test Notification</span>
+                    <span class="hidden lg:inline">Test Notification</span>
                 </button>
 
-                <div id="guestAuthActions" class="flex items-center gap-1.5 sm:gap-2">
-                    <button type="button" id="openLoginBtn" class="btn-secondary px-2.5 sm:px-3 py-1.5 text-xs">Sign
-                        In</button>
-                    <button type="button" id="openRegisterBtn"
-                        class="btn-primary px-2.5 sm:px-3 py-1.5 text-xs">Register</button>
+                <div id="guestAuthActions" class="hidden md:flex items-center gap-2">
+                    <button type="button" id="openLoginBtn" class="btn-secondary px-3 py-1.5 text-xs">Sign In</button>
+                    <button type="button" id="openRegisterBtn" class="btn-primary px-3 py-1.5 text-xs">Register</button>
                 </div>
 
-                <div id="userAuthActions" class="hidden flex items-center gap-2">
+                <div id="userAuthActions" class="hidden md:flex items-center gap-2">
                     <span id="navUsername"
-                        class="hidden sm:inline text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md max-w-[140px] truncate"></span>
+                        class="hidden lg:inline text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md max-w-[140px] truncate"></span>
                     <button type="button" id="logoutBtn" class="btn-secondary px-2.5 py-1.5 text-xs">Sign Out</button>
                 </div>
             </div>
         </div>
     </header>
+
+    <!-- Mobile Sidebar Drawer -->
+    <div id="mobileSidebarBackdrop"
+        class="mobile-drawer-backdrop hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] md:hidden"></div>
+    <aside id="mobileSidebar"
+        class="mobile-drawer fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[85vw] flex flex-col md:hidden"
+        aria-label="Mobile Navigation Drawer">
+        <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+                    <i class="fa-solid fa-sun text-sm"></i>
+                </span>
+                <div>
+                    <p class="text-sm font-bold text-gray-900 leading-tight">Solar Forecast</p>
+                    <p class="text-[11px] text-gray-500">Bahawalpur &middot; AI Telemetry</p>
+                </div>
+            </div>
+            <button type="button" id="mobileMenuCloseBtn"
+                class="btn-secondary w-8 h-8 flex items-center justify-center rounded-lg" aria-label="Close menu">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-1">
+            <p class="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Workspace</p>
+            <button type="button" class="mobile-nav-item active" data-view="dashboard">
+                <i class="fa-solid fa-solar-panel w-4 text-center"></i>
+                <span>Dashboard</span>
+            </button>
+            <button type="button" class="mobile-nav-item" data-view="history">
+                <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
+                <span>History</span>
+            </button>
+            <button type="button" id="mobileNavProfileTab" class="mobile-nav-item hidden" data-view="profile">
+                <i class="fa-solid fa-sliders w-4 text-center"></i>
+                <span>System Profile</span>
+            </button>
+            <button type="button" id="mobileNavAdminTab" class="mobile-nav-item hidden" data-view="admin">
+                <i class="fa-solid fa-shield-halved w-4 text-center"></i>
+                <span>Admin Console</span>
+            </button>
+
+            <p class="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Information</p>
+            <button type="button" class="mobile-nav-item" data-view="guide">
+                <i class="fa-solid fa-book-open w-4 text-center"></i>
+                <span>App Guide</span>
+            </button>
+            <button type="button" class="mobile-nav-item" data-view="about">
+                <i class="fa-solid fa-circle-info w-4 text-center"></i>
+                <span>About</span>
+            </button>
+            <button type="button" class="mobile-nav-item" data-view="contact">
+                <i class="fa-solid fa-envelope w-4 text-center"></i>
+                <span>Contact</span>
+            </button>
+            <button type="button" class="mobile-nav-item" data-view="privacy">
+                <i class="fa-solid fa-user-shield w-4 text-center"></i>
+                <span>Privacy Policy</span>
+            </button>
+
+            <p class="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Quick Actions</p>
+            <button type="button" id="mobileTestNotificationBtn" class="mobile-nav-item">
+                <i class="fa-regular fa-bell w-4 text-center text-amber-600"></i>
+                <span>Test Notification</span>
+            </button>
+            <button type="button" id="mobileThemeToggleBtn" class="mobile-nav-item">
+                <i id="mobileThemeIcon" class="fa-solid fa-moon w-4 text-center text-indigo-500"></i>
+                <span id="mobileThemeLabel">Switch to Dark Mode</span>
+            </button>
+        </div>
+
+        <div class="p-3.5 border-t border-gray-200 space-y-2.5">
+            <div id="mobileGuestAuthActions" class="grid grid-cols-2 gap-2">
+                <button type="button" id="mobileOpenLoginBtn" class="btn-secondary py-2 text-xs">Sign In</button>
+                <button type="button" id="mobileOpenRegisterBtn" class="btn-primary py-2 text-xs">Register</button>
+            </div>
+            <div id="mobileUserAuthActions" class="hidden space-y-2">
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-gray-100">
+                    <span class="text-[11px] text-gray-500">Signed in</span>
+                    <span id="mobileNavUsername" class="text-xs font-semibold text-gray-900 truncate max-w-[140px]"></span>
+                </div>
+                <button type="button" id="mobileLogoutBtn" class="btn-secondary w-full py-2 text-xs">Sign Out</button>
+            </div>
+        </div>
+    </aside>
 
     <main class="flex-grow max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 w-full space-y-5 sm:space-y-6">
 
@@ -632,6 +725,218 @@
                 </div>
             </div>
         </section>
+
+        <!-- ==================== APP GUIDE VIEW ==================== -->
+        <section id="viewGuide" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
+            <div class="card card-sky p-6">
+                <div class="flex items-center gap-3">
+                    <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-book-open"></i></span>
+                    <div>
+                        <h1 class="text-lg font-bold text-gray-900">App Guide &amp; User Manual</h1>
+                        <p class="text-xs text-gray-600 mt-0.5">Everything you need to get accurate solar forecasts and optimize daily energy usage.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="card p-5 space-y-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-1"></i></span>
+                        <h2 class="text-sm font-semibold text-gray-900">Guest vs. Registered Mode</h2>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        In <strong>Guest Mode</strong>, enter your panel capacity (kWp), inverter rating (kW), and daily load (kWh), choose any of the next 4 days, and click <strong>Predict</strong>.
+                        <strong>Registered users</strong> save their system profile in Firebase so forecasts load automatically for Today, Tomorrow, Day After Tomorrow, and In 3 Days.
+                    </p>
+                </div>
+
+                <div class="card p-5 space-y-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-2"></i></span>
+                        <h2 class="text-sm font-semibold text-gray-900">Live Weather &amp; XGBoost AI</h2>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Every time you switch day tabs, refresh, or press Predict, the app fetches live hourly weather for Bahawalpur from Open-Meteo (irradiance, cloud cover, temperature, humidity, wind, rain) and runs our trained XGBoost model for a fresh hourly forecast.
+                    </p>
+                </div>
+
+                <div class="card p-5 space-y-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i class="fa-solid fa-3"></i></span>
+                        <h2 class="text-sm font-semibold text-gray-900">Peak Hours &amp; Appliance Scheduling</h2>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        The <strong>Daily Usage Guidance</strong> card highlights the 3-hour peak solar window (e.g., 11:00–14:00), compares predicted generation against your daily consumption, and advises when to run heavy loads like ACs, water pumps, or washing machines.
+                    </p>
+                </div>
+
+                <div class="card p-5 space-y-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-4"></i></span>
+                        <h2 class="text-sm font-semibold text-gray-900">History &amp; Smart Alerts</h2>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed">
+                        Browse past predictions in <strong>History</strong>; clicking <em>View</em> loads both that day's forecast and its weather card. Enable alerts in your Profile to receive daily peak-hour notifications and low-generation warnings.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABOUT VIEW ==================== -->
+        <section id="viewAbout" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
+            <div class="card card-amber p-6">
+                <div class="flex items-center gap-3">
+                    <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-sun"></i></span>
+                    <div>
+                        <h1 class="text-lg font-bold text-gray-900">About Solar Forecast</h1>
+                        <p class="text-xs text-gray-600 mt-0.5">AI-Powered Photovoltaic Generation Forecasting for Bahawalpur, Pakistan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-6 space-y-4">
+                <h2 class="text-base font-semibold text-gray-900">Project Overview</h2>
+                <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
+                    <strong>Solar Forecast</strong> helps homeowners, businesses, and solar engineers in Bahawalpur predict hourly photovoltaic energy output up to 4 days in advance. By combining real-time meteorological telemetry with machine learning, users can optimize appliance scheduling, reduce grid reliance, and anticipate cloudy or low-yield days.
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
+                        <p class="text-[11px] font-semibold text-gray-500 uppercase">ML Engine</p>
+                        <p class="text-sm font-bold text-gray-900 mt-1">XGBoost Regressor</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">R² = 0.99997 &middot; MAE 0.0033 kWh</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
+                        <p class="text-[11px] font-semibold text-gray-500 uppercase">Training Dataset</p>
+                        <p class="text-sm font-bold text-gray-900 mt-1">2020 – 2025</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">52,608 hourly Bahawalpur records</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
+                        <p class="text-[11px] font-semibold text-gray-500 uppercase">Weather Source</p>
+                        <p class="text-sm font-bold text-gray-900 mt-1">Open-Meteo API</p>
+                        <p class="text-[11px] text-gray-500 mt-0.5">Live GTI, DNI, DHI, cloud &amp; temp</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-6 space-y-3">
+                <h2 class="text-base font-semibold text-gray-900">Development Team</h2>
+                <p class="text-xs text-gray-600">Final Year / Research Project developed at <strong>Islamia University of Bahawalpur</strong>:</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3.5 rounded-lg border border-gray-200 bg-white">
+                        <p class="text-sm font-semibold text-gray-900">Khuzema Qayyum</p>
+                        <p class="text-xs text-gray-500 mt-0.5">ML Pipeline, Backend &amp; App Architecture</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg border border-gray-200 bg-white">
+                        <p class="text-sm font-semibold text-gray-900">Muhammad Ahmad</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Data Engineering &amp; Solar Modeling</p>
+                    </div>
+                    <div class="p-3.5 rounded-lg border border-gray-200 bg-white">
+                        <p class="text-sm font-semibold text-gray-900">Aziz ur Rehman</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Frontend Interface &amp; Evaluation</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== CONTACT VIEW ==================== -->
+        <section id="viewContact" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
+            <div class="card card-teal p-6">
+                <div class="flex items-center gap-3">
+                    <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-envelope"></i></span>
+                    <div>
+                        <h1 class="text-lg font-bold text-gray-900">Contact &amp; Support</h1>
+                        <p class="text-xs text-gray-600 mt-0.5">Reach out for technical questions, feedback, or academic collaboration.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 space-y-3">
+                    <div class="card p-4 flex items-start gap-3">
+                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-building-columns"></i></span>
+                        <div>
+                            <p class="text-xs font-semibold text-gray-900">Institution</p>
+                            <p class="text-xs text-gray-600 mt-0.5">The Islamia University of Bahawalpur (IUB), Bahawalpur, Punjab, Pakistan</p>
+                        </div>
+                    </div>
+                    <div class="card p-4 flex items-start gap-3">
+                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-at"></i></span>
+                        <div>
+                            <p class="text-xs font-semibold text-gray-900">Developer Contact</p>
+                            <p class="text-xs text-gray-600 mt-0.5">khuzemaqayyum.me &middot; GitHub: khuzema37</p>
+                        </div>
+                    </div>
+                    <div class="card p-4 flex items-start gap-3">
+                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i class="fa-solid fa-location-dot"></i></span>
+                        <div>
+                            <p class="text-xs font-semibold text-gray-900">Forecast Region</p>
+                            <p class="text-xs text-gray-600 mt-0.5">Bahawalpur (29.3544° N, 71.6911° E &middot; Asia/Karachi)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 card p-6 space-y-4">
+                    <h2 class="text-base font-semibold text-gray-900 border-b border-gray-200 pb-2.5">Send a Message</h2>
+                    <form id="contactForm" class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="contactName" class="block text-xs font-medium text-gray-700 mb-1">Your Name</label>
+                                <input type="text" id="contactName" required class="input-field" placeholder="e.g. Ali Raza">
+                            </div>
+                            <div>
+                                <label for="contactEmail" class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                                <input type="email" id="contactEmail" required class="input-field" placeholder="you@example.com">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="contactSubject" class="block text-xs font-medium text-gray-700 mb-1">Subject</label>
+                            <input type="text" id="contactSubject" required class="input-field" placeholder="Forecast feedback or inquiry">
+                        </div>
+                        <div>
+                            <label for="contactMessage" class="block text-xs font-medium text-gray-700 mb-1">Message</label>
+                            <textarea id="contactMessage" rows="3" required class="input-field" placeholder="Write your message..."></textarea>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <button type="submit" class="btn-primary px-4 py-2 text-xs">Send Message</button>
+                            <span id="contactStatusMsg" class="text-xs font-medium text-emerald-700"></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== PRIVACY POLICY VIEW ==================== -->
+        <section id="viewPrivacy" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
+            <div class="card card-indigo p-6">
+                <div class="flex items-center gap-3">
+                    <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-user-shield"></i></span>
+                    <div>
+                        <h1 class="text-lg font-bold text-gray-900">Privacy Policy</h1>
+                        <p class="text-xs text-gray-600 mt-0.5">Last updated: December 2026 &middot; Transparent data handling for Web &amp; Mobile Apps.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-6 space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900 mb-1">1. Information We Collect</h2>
+                    <p>When you register an account, we store your email/username and your solar system configuration (system name, panel capacity in kWp, inverter rating in kW, daily consumption target, and alert preferences) in Google Firebase Authentication and Cloud Firestore.</p>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900 mb-1">2. Forecast &amp; Weather Data</h2>
+                    <p>Guest predictions are processed in real time without creating a user profile. For registered users, daily forecast summaries are saved in your private Firestore history so you can review past solar performance. Live weather telemetry is retrieved from Open-Meteo for Bahawalpur coordinates.</p>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900 mb-1">3. Notifications &amp; Local Preferences</h2>
+                    <p>Theme preference (Light/Dark) is stored locally on your device. Browser and mobile push notifications are only triggered if you enable solar alerts and grant notification permission on your device.</p>
+                </div>
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900 mb-1">4. Data Security &amp; Control</h2>
+                    <p>We do not sell, rent, or share personal account data with third-party advertisers. You may update your system settings or request account deletion through an administrator at any time.</p>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- ==================== AUTH MODAL ==================== -->
@@ -722,7 +1027,13 @@
         class="fixed top-24 sm:top-20 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"
         aria-live="polite"></div>
 
-    <footer class="site-footer py-4 text-center text-xs space-y-1">
+    <footer class="site-footer py-4 px-3 text-center text-xs space-y-1.5">
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium">
+            <button type="button" class="footer-nav-link hover:underline" data-view="guide">App Guide</button>
+            <button type="button" class="footer-nav-link hover:underline" data-view="about">About</button>
+            <button type="button" class="footer-nav-link hover:underline" data-view="contact">Contact</button>
+            <button type="button" class="footer-nav-link hover:underline" data-view="privacy">Privacy Policy</button>
+        </div>
         <p>Developed by <span class="font-medium text-gray-700">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span></p>
         <p>Islamia University of Bahawalpur</p>
     </footer>
