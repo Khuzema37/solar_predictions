@@ -56,7 +56,6 @@
 
             <nav class="hidden lg:flex items-center gap-1 bg-gray-100/80 p-1 rounded-xl border border-gray-200/70" aria-label="Main navigation">
                 <button type="button" class="nav-tab active" data-view="dashboard">Dashboard</button>
-                <button type="button" class="nav-tab" data-view="history">History</button>
                 <button type="button" id="navProfileTab" class="nav-tab hidden" data-view="profile">Profile</button>
                 <button type="button" id="navAdminTab" class="nav-tab hidden" data-view="admin">Admin</button>
                 <span class="h-4 w-px bg-gray-300 mx-1" aria-hidden="true"></span>
@@ -118,7 +117,7 @@
                 </span>
                 <div>
                     <p class="text-sm font-bold text-gray-900 leading-tight">Solar Forecast</p>
-                    <p class="text-[11px] text-gray-500">Bahawalpur &middot; AI Telemetry</p>
+                    <p class="text-[11px] text-gray-500">Bahawalpur</p>
                 </div>
             </div>
             <button type="button" id="mobileMenuCloseBtn"
@@ -132,10 +131,6 @@
             <button type="button" class="mobile-nav-item active" data-view="dashboard">
                 <i class="fa-solid fa-solar-panel w-4 text-center"></i>
                 <span>Dashboard</span>
-            </button>
-            <button type="button" class="mobile-nav-item" data-view="history">
-                <i class="fa-solid fa-clock-rotate-left w-4 text-center"></i>
-                <span>History</span>
             </button>
             <button type="button" id="mobileNavProfileTab" class="mobile-nav-item hidden" data-view="profile">
                 <i class="fa-solid fa-sliders w-4 text-center"></i>
@@ -211,7 +206,7 @@
 
             <!-- Logged-in Day Tabs -->
             <div id="loggedInDayBar" class="hidden flex-wrap items-center justify-between gap-2.5">
-                <div class="w-full sm:w-auto inline-flex flex-nowrap overflow-x-auto no-scrollbar gap-1 bg-gray-200/70 p-1 rounded-xl"
+                <div class="w-full max-w-full sm:max-w-[540px] inline-flex flex-nowrap overflow-x-auto no-scrollbar gap-1 bg-gray-200/70 p-1 rounded-xl"
                     id="dayTabsContainer">
                     <!-- Populated dynamically: Today, Tomorrow, Day After Tomorrow, In 3 Days -->
                 </div>
@@ -764,7 +759,7 @@
                 <div class="card p-5 space-y-2">
                     <div class="flex items-center gap-2.5">
                         <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-2"></i></span>
-                        <h2 class="text-sm font-semibold text-gray-900">Live Weather &amp; XGBoost AI</h2>
+                        <h2 class="text-sm font-semibold text-gray-900">Live Weather &amp; Solar Forecast</h2>
                     </div>
                     <p class="text-xs text-gray-600 leading-relaxed">
                         Every time you switch day tabs, refresh, or press Predict, the app fetches live hourly weather for Bahawalpur from Open-Meteo (irradiance, cloud cover, temperature, humidity, wind, rain) and runs our trained XGBoost model for a fresh hourly forecast.
@@ -800,7 +795,7 @@
                     <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-sun"></i></span>
                     <div>
                         <h1 class="text-lg font-bold text-gray-900">About Solar Forecast</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">AI-Powered Photovoltaic Generation Forecasting for Bahawalpur, Pakistan.</p>
+                        <p class="text-xs text-gray-600 mt-0.5">Photovoltaic Generation Forecasting for Bahawalpur, Pakistan.</p>
                     </div>
                 </div>
             </div>

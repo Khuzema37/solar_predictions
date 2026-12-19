@@ -119,6 +119,14 @@ function todayPK() {
     return dateInPakistan();
 }
 
+function formatDayTabLabel(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return new Intl.DateTimeFormat('en-US', {
+        weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'
+    }).format(dt);
+}
+
 function daysSinceDate(regDateStr) {
     const reg = new Date(regDateStr);
     const now = new Date(todayPK());
@@ -263,9 +271,39 @@ async function ensureForecastBundles() {
 }
 
 // ------------------------------------------
-// 2. PREDICTION API & ANALYSIS
+// 2. SERVER WAKE-UP, PREDICTION API & ANALYSIS
 // ------------------------------------------
+let serverAwake = false;
+let wakePromise = null;
+
+async function wakeUpServer() {
+    if (serverAwake) return true;
+    if (wakePromise) return wakePromise;
+    wakePromise = (async () => {
+        for (let attempt = 1; attempt <= 20; attempt++) {
+            try {
+                const res = await fetch(`${API_BASE}/health`, { headers: { Accept: 'application/json' } });
+                const text = await res.text();
+                if (res.ok && !text.trimStart().startsWith('<')) {
+                    serverAwake = true;
+                    return true;
+                }
+            } catch (_) {}
+            if (attempt < 20) {
+                await new Promise(r => setTimeout(r, 4000));
+            }
+        }
+        return false;
+    })().finally(() => {
+        wakePromise = null;
+    });
+    return wakePromise;
+}
+
 async function apiPredict(date, capacity, inverter) {
+    if (!serverAwake) {
+        await wakeUpServer();
+    }
     let bundle = forecastBundles[date];
     if (!bundle) {
         const loaded = await fetchWeatherRange(date, date);
@@ -274,21 +312,37 @@ async function apiPredict(date, capacity, inverter) {
     }
     if (!bundle) throw new Error(`Weather data unavailable for ${date}.`);
 
-    const res = await fetch(`${API_BASE}/api/predict`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            capacity_kwp: capacity,
-            inverter_kw: inverter,
-            date: bundle.date,
-            hourly: bundle.hourly,
-            daily: bundle.daily
-        })
+    const body = JSON.stringify({
+        capacity_kwp: capacity,
+        inverter_kw: inverter,
+        date: bundle.date,
+        hourly: bundle.hourly,
+        daily: bundle.daily
     });
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(payload.detail || `Prediction error (${res.status})`);
-    trackAnalytics('predictions_run');
-    return payload;
+
+    for (let attempt = 1; attempt <= 6; attempt++) {
+        const res = await fetch(`${API_BASE}/api/predict`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body
+        });
+        const text = await res.text();
+        const isHtml = text.trimStart().startsWith('<');
+        if (isHtml || res.status === 502 || res.status === 503 || res.status === 504 || res.status === 429) {
+            serverAwake = false;
+            if (attempt < 6) {
+                await new Promise(r => setTimeout(r, 4000));
+                continue;
+            }
+            throw new Error('Forecast server is waking up. Please try again in a moment.');
+        }
+        const payload = JSON.parse(text);
+        if (!res.ok) throw new Error(payload.detail || `Prediction error (${res.status})`);
+        serverAwake = true;
+        trackAnalytics('predictions_run');
+        return payload;
+    }
+    throw new Error('Forecast server is waking up. Please try again in a moment.');
 }
 
 function analyzeHourly(hourly, capacityKwp) {
@@ -638,22 +692,31 @@ function buildDayTabs() {
     const container = byId('dayTabsContainer');
     if (!container) return;
     const today = todayPK();
-    const labels = ['Today', 'Tomorrow', 'Day After Tomorrow', 'In 3 Days'];
+    const pastDays = 7;
     container.replaceChildren();
 
-    labels.forEach((label, offset) => {
+    let todayBtn = null;
+    for (let offset = -pastDays; offset <= 3; offset++) {
         const date = addDays(today, offset);
         const btn = document.createElement('button');
         btn.type = 'button';
+        const isToday = offset === 0;
         btn.className = `day-tab ${offset === selectedDayOffset ? 'active' : ''}`;
-        btn.textContent = `${label} (${date.slice(5)})`;
+        btn.textContent = isToday ? `• ${formatDayTabLabel(date)}` : formatDayTabLabel(date);
+        if (isToday) todayBtn = btn;
         btn.addEventListener('click', async () => {
             selectedDayOffset = offset;
             buildDayTabs();
             await loadLoggedInDayForecast(date);
         });
         container.appendChild(btn);
-    });
+    }
+
+    if (todayBtn && selectedDayOffset === 0) {
+        requestAnimationFrame(() => {
+            container.scrollLeft = Math.max(0, todayBtn.offsetLeft - 8);
+        });
+    }
 }
 
 async function loadLoggedInDayForecast(date) {
@@ -662,6 +725,10 @@ async function loadLoggedInDayForecast(date) {
     byId('dashboardResults')?.classList.add('hidden');
     try {
         await ensureForecastBundles();
+        if (!forecastBundles[date]) {
+            const loaded = await fetchWeatherRange(date, date);
+            forecastBundles = { ...forecastBundles, ...loaded };
+        }
         updateWeatherCard(date);
         const pred = await apiPredict(date, currentUser.capacity_kwp, currentUser.inverter_kw);
         renderDashboard(pred, currentUser.daily_consumption_kwh);
@@ -1148,15 +1215,15 @@ async function applyAuthState() {
         const select = byId('guestForecastDay');
         if (select) {
             const today = todayPK();
-            const labels = ['Today', 'Tomorrow', 'Day after tomorrow', 'In 3 days'];
             select.replaceChildren();
-            labels.forEach((lbl, i) => {
+            for (let i = -7; i <= 3; i++) {
                 const d = addDays(today, i);
                 const opt = document.createElement('option');
                 opt.value = d;
-                opt.textContent = `${lbl} (${d})`;
+                opt.textContent = i === 0 ? `${formatDayTabLabel(d)} (Today)` : formatDayTabLabel(d);
+                if (i === 0) opt.selected = true;
                 select.appendChild(opt);
-            });
+            }
             ensureForecastBundles().then(() => updateWeatherCard(select.value || today)).catch(() => {});
         }
         if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
@@ -1261,10 +1328,20 @@ function toggleTheme() {
 // 9. INITIALIZATION
 // ------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+    wakeUpServer();
     syncThemeButtonUI();
     trackAnalytics('page_views');
     byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
-    byId('guestForecastDay')?.addEventListener('change', e => updateWeatherCard(e.target.value));
+    byId('guestForecastDay')?.addEventListener('change', async e => {
+        const d = e.target.value;
+        if (d && !forecastBundles[d]) {
+            try {
+                const loaded = await fetchWeatherRange(d, d);
+                forecastBundles = { ...forecastBundles, ...loaded };
+            } catch (_) {}
+        }
+        updateWeatherCard(d);
+    });
 
     const updateClock = () => {
         setText('current_time_display', new Intl.DateTimeFormat('en-US', {
