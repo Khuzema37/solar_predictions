@@ -705,7 +705,11 @@ function buildDayTabs() {
         btn.type = 'button';
         const isToday = offset === 0;
         btn.className = `day-tab ${offset === selectedDayOffset ? 'active' : ''}`;
-        btn.textContent = isToday ? `• ${formatDayTabLabel(date)}` : formatDayTabLabel(date);
+        if (isToday) {
+            btn.textContent = selectedDayOffset === 0 ? `• ${formatDayTabLabel(date)}` : 'Today';
+        } else {
+            btn.textContent = formatDayTabLabel(date);
+        }
         if (isToday) todayBtn = btn;
         btn.addEventListener('click', async () => {
             selectedDayOffset = offset;
