@@ -693,10 +693,13 @@ function buildDayTabs() {
     if (!container) return;
     const today = todayPK();
     const pastDays = 7;
+    // Guests can visit previous 7 days (-7..-1), today (0), and tomorrow (+1).
+    // Logged-in users can also access up to +3 days.
+    const maxFutureOffset = currentUser ? 3 : 1;
     container.replaceChildren();
 
     let todayBtn = null;
-    for (let offset = -pastDays; offset <= 3; offset++) {
+    for (let offset = -pastDays; offset <= maxFutureOffset; offset++) {
         const date = addDays(today, offset);
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -707,7 +710,11 @@ function buildDayTabs() {
         btn.addEventListener('click', async () => {
             selectedDayOffset = offset;
             buildDayTabs();
-            await loadLoggedInDayForecast(date);
+            if (currentUser) {
+                await loadLoggedInDayForecast(date);
+            } else {
+                await loadGuestDayForecast(date);
+            }
         });
         container.appendChild(btn);
     }
@@ -716,6 +723,30 @@ function buildDayTabs() {
         requestAnimationFrame(() => {
             container.scrollLeft = Math.max(0, todayBtn.offsetLeft - 8);
         });
+    }
+}
+
+async function loadGuestDayForecast(date) {
+    byId('loadingDashboardState')?.classList.remove('hidden');
+    byId('guestEmptyState')?.classList.add('hidden');
+    byId('dashboardResults')?.classList.add('hidden');
+
+    try {
+        await ensureForecastBundles();
+        if (!forecastBundles[date]) {
+            const loaded = await fetchWeatherRange(date, date);
+            forecastBundles = { ...forecastBundles, ...loaded };
+        }
+        updateWeatherCard(date);
+
+        const cap = Number(byId('guestCapacity')?.value || 5.0);
+        const inv = Number(byId('guestInverter')?.value || 5.0);
+        const cons = Number(byId('guestConsumption')?.value || 12.0);
+
+        const pred = await apiPredict(date, cap, inv);
+        renderDashboard(pred, cons);
+    } catch (err) {
+        byId('loadingDashboardState').innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
     }
 }
 
@@ -1205,27 +1236,19 @@ async function applyAuthState() {
         byId('mobileNavProfileTab')?.classList.add('hidden');
         byId('mobileNavAdminTab')?.classList.add('hidden');
 
-        byId('loggedInDayBar')?.classList.add('hidden');
+        byId('loggedInDayBar')?.classList.remove('hidden');
+        byId('loggedInDayBar')?.classList.add('flex');
+        setText('loggedInSystemSummary', 'Guest Mode · Today & Tomorrow forecast, past 7 days history');
+
         byId('alertsSection')?.classList.add('hidden');
         byId('dashboardResults')?.classList.add('hidden');
         byId('loadingDashboardState')?.classList.add('hidden');
         byId('guestSystemCard')?.classList.remove('hidden');
         byId('guestEmptyState')?.classList.remove('hidden');
 
-        const select = byId('guestForecastDay');
-        if (select) {
-            const today = todayPK();
-            select.replaceChildren();
-            for (let i = -7; i <= 3; i++) {
-                const d = addDays(today, i);
-                const opt = document.createElement('option');
-                opt.value = d;
-                opt.textContent = i === 0 ? `${formatDayTabLabel(d)} (Today)` : formatDayTabLabel(d);
-                if (i === 0) opt.selected = true;
-                select.appendChild(opt);
-            }
-            ensureForecastBundles().then(() => updateWeatherCard(select.value || today)).catch(() => {});
-        }
+        selectedDayOffset = 0;
+        buildDayTabs();
+        ensureForecastBundles().then(() => updateWeatherCard(todayPK())).catch(() => {});
         if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
     }
 }
@@ -1337,16 +1360,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     byId('dayTabsScrollRight')?.addEventListener('click', () => {
         byId('dayTabsContainer')?.scrollBy({ left: 240, behavior: 'smooth' });
-    });
-    byId('guestForecastDay')?.addEventListener('change', async e => {
-        const d = e.target.value;
-        if (d && !forecastBundles[d]) {
-            try {
-                const loaded = await fetchWeatherRange(d, d);
-                forecastBundles = { ...forecastBundles, ...loaded };
-            } catch (_) {}
-        }
-        updateWeatherCard(d);
     });
 
     const updateClock = () => {
@@ -1490,15 +1503,11 @@ document.addEventListener('DOMContentLoaded', () => {
         loader.style.display = 'inline-block';
 
         try {
+            const today = todayPK();
+            const targetDate = addDays(today, selectedDayOffset > 1 ? 0 : selectedDayOffset);
+            await loadGuestDayForecast(targetDate);
             const cap = Number(byId('guestCapacity').value);
             const inv = Number(byId('guestInverter').value);
-            const cons = Number(byId('guestConsumption').value);
-            const targetDate = byId('guestForecastDay').value || todayPK();
-
-            await ensureForecastBundles();
-            updateWeatherCard(targetDate);
-            const pred = await apiPredict(targetDate, cap, inv);
-            renderDashboard(pred, cons);
             await evaluateAlerts(cap, inv, true);
         } catch (err) {
             setText('guestErrorMsg', err.message || 'Prediction failed.');
