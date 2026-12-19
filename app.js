@@ -1332,6 +1332,12 @@ document.addEventListener('DOMContentLoaded', () => {
     syncThemeButtonUI();
     trackAnalytics('page_views');
     byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
+    byId('dayTabsScrollLeft')?.addEventListener('click', () => {
+        byId('dayTabsContainer')?.scrollBy({ left: -240, behavior: 'smooth' });
+    });
+    byId('dayTabsScrollRight')?.addEventListener('click', () => {
+        byId('dayTabsContainer')?.scrollBy({ left: 240, behavior: 'smooth' });
+    });
     byId('guestForecastDay')?.addEventListener('change', async e => {
         const d = e.target.value;
         if (d && !forecastBundles[d]) {

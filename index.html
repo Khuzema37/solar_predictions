@@ -206,9 +206,21 @@
 
             <!-- Logged-in Day Tabs -->
             <div id="loggedInDayBar" class="hidden flex-wrap items-center justify-between gap-2.5">
-                <div class="w-full max-w-full sm:max-w-[540px] inline-flex flex-nowrap overflow-x-auto no-scrollbar gap-1 bg-gray-200/70 p-1 rounded-xl"
-                    id="dayTabsContainer">
-                    <!-- Populated dynamically: Today, Tomorrow, Day After Tomorrow, In 3 Days -->
+                <div class="w-full max-w-full sm:max-w-[600px] flex items-center gap-1.5 bg-gray-200/70 p-1 rounded-xl">
+                    <button type="button" id="dayTabsScrollLeft"
+                        class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center rounded-lg"
+                        aria-label="Scroll days left" title="Previous days">
+                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                    </button>
+                    <div class="flex-1 min-w-0 flex flex-nowrap overflow-x-auto no-scrollbar gap-1 scroll-smooth"
+                        id="dayTabsContainer">
+                        <!-- Populated dynamically: -7 days .. Today .. +3 days -->
+                    </div>
+                    <button type="button" id="dayTabsScrollRight"
+                        class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center rounded-lg"
+                        aria-label="Scroll days right" title="Next days">
+                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                    </button>
                 </div>
                 <div class="text-xs text-gray-500 font-medium" id="loggedInSystemSummary"></div>
             </div>
