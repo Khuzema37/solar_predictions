@@ -217,7 +217,7 @@ function updateWeatherCard(date, payloadFallback = null) {
                 forecastBundles = { ...forecastBundles, ...loaded };
                 if (latestPrediction?.date === date) updateWeatherCard(date);
             }
-        }).catch(() => {});
+        }).catch(() => { });
     }
 }
 
@@ -288,7 +288,7 @@ async function wakeUpServer() {
                     serverAwake = true;
                     return true;
                 }
-            } catch (_) {}
+            } catch (_) { }
             if (attempt < 20) {
                 await new Promise(r => setTimeout(r, 4000));
             }
@@ -681,7 +681,7 @@ async function syncLoggedInHistory() {
             const updatedSnap = await getDocs(histRef);
             await updateDoc(doc(db, 'users', currentUser.uid), {
                 prediction_count: updatedSnap.size
-            }).catch(() => {});
+            }).catch(() => { });
         }
     } catch (err) {
         console.error('Firestore history sync error:', err);
@@ -933,7 +933,7 @@ async function fetchAndApplySiteConfig() {
         if (snap.exists()) {
             siteConfig = { ...siteConfig, ...snap.data() };
         }
-    } catch (_) {}
+    } catch (_) { }
 
     const annBar = byId('siteAnnouncementBar');
     if (siteConfig.announcement) {
@@ -1088,7 +1088,7 @@ async function loadAdminView() {
         try {
             const analyticsSnap = await getDocs(collection(db, 'analytics_daily'));
             dailyAnalytics = analyticsSnap.docs.map(d => d.data());
-        } catch (_) {}
+        } catch (_) { }
 
         const totalViews = dailyAnalytics.reduce((sum, d) => sum + Number(d.page_views || 0), 0);
         const totalPreds = users.reduce((sum, u) => sum + Number(u.prediction_count || 0), 0);
@@ -1220,7 +1220,7 @@ async function applyAuthState() {
         selectedDayOffset = 0;
         buildDayTabs();
         if (currentUser.alerts_enabled && 'Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().catch(() => {});
+            Notification.requestPermission().catch(() => { });
         }
         await loadLoggedInDayForecast(todayPK());
         await evaluateAlerts(currentUser.capacity_kwp, currentUser.inverter_kw, currentUser.alerts_enabled);
@@ -1248,7 +1248,7 @@ async function applyAuthState() {
 
         selectedDayOffset = 0;
         buildDayTabs();
-        ensureForecastBundles().then(() => updateWeatherCard(todayPK())).catch(() => {});
+        ensureForecastBundles().then(() => updateWeatherCard(todayPK())).catch(() => { });
         if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
     }
 }
@@ -1298,7 +1298,7 @@ async function triggerTestNotification() {
 
     if ('Notification' in window) {
         if (Notification.permission === 'default') {
-            await Notification.requestPermission().catch(() => {});
+            await Notification.requestPermission().catch(() => { });
         }
         if (Notification.permission === 'granted') {
             new Notification('Test Solar Alert', {
@@ -1362,13 +1362,7 @@ document.addEventListener('DOMContentLoaded', () => {
         byId('dayTabsContainer')?.scrollBy({ left: 240, behavior: 'smooth' });
     });
 
-    const updateClock = () => {
-        setText('current_time_display', new Intl.DateTimeFormat('en-US', {
-            timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit'
-        }).format(new Date()));
-    };
-    updateClock();
-    setInterval(updateClock, 30000);
+
 
     document.querySelectorAll('.nav-tab').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -1435,7 +1429,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const password = byId('regPassword').value;
             const alertsChecked = byId('regAlerts').checked;
             if (alertsChecked && 'Notification' in window && Notification.permission === 'default') {
-                Notification.requestPermission().catch(() => {});
+                Notification.requestPermission().catch(() => { });
             }
 
             const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -1476,7 +1470,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!currentUser) return;
         const alertsChecked = byId('profAlertsEnabled').checked;
         if (alertsChecked && 'Notification' in window && Notification.permission === 'default') {
-            Notification.requestPermission().catch(() => {});
+            Notification.requestPermission().catch(() => { });
         }
         const updates = {
             system_name: byId('profSystemName').value.trim(),

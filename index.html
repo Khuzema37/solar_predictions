@@ -54,7 +54,8 @@
                 </a>
             </div>
 
-            <nav class="hidden lg:flex items-center gap-1 bg-gray-100/80 p-1 rounded-xl border border-gray-200/70" aria-label="Main navigation">
+            <nav class="hidden lg:flex items-center gap-1 bg-gray-100/80 p-1 rounded-xl border border-gray-200/70"
+                aria-label="Main navigation">
                 <button type="button" class="nav-tab active" data-view="dashboard">Dashboard</button>
                 <button type="button" id="navProfileTab" class="nav-tab hidden" data-view="profile">Profile</button>
                 <button type="button" id="navAdminTab" class="nav-tab hidden" data-view="admin">Admin</button>
@@ -66,9 +67,7 @@
             </nav>
 
             <div class="flex items-center gap-2 shrink-0">
-                <span class="hidden xl:inline text-xs text-gray-500 font-medium tabular-nums mr-1">
-                    Bahawalpur &middot; <span id="current_time_display">--:--</span>
-                </span>
+
 
                 <button type="button" id="themeToggleBtn"
                     class="btn-secondary w-9 h-9 lg:w-auto lg:px-2.5 lg:py-1.5 text-xs flex items-center justify-center gap-1.5"
@@ -87,8 +86,10 @@
                 <div class="hidden lg:block">
                     <div id="guestAuthActions">
                         <div class="flex items-center gap-2">
-                            <button type="button" id="openLoginBtn" class="btn-secondary px-3 py-1.5 text-xs">Sign In</button>
-                            <button type="button" id="openRegisterBtn" class="btn-primary px-3 py-1.5 text-xs">Register</button>
+                            <button type="button" id="openLoginBtn" class="btn-secondary px-3 py-1.5 text-xs">Sign
+                                In</button>
+                            <button type="button" id="openRegisterBtn"
+                                class="btn-primary px-3 py-1.5 text-xs">Register</button>
                         </div>
                     </div>
 
@@ -96,7 +97,8 @@
                         <div class="flex items-center gap-2">
                             <span id="navUsername"
                                 class="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md max-w-[130px] truncate"></span>
-                            <button type="button" id="logoutBtn" class="btn-secondary px-2.5 py-1.5 text-xs">Sign Out</button>
+                            <button type="button" id="logoutBtn" class="btn-secondary px-2.5 py-1.5 text-xs">Sign
+                                Out</button>
                         </div>
                     </div>
                 </div>
@@ -181,9 +183,11 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-gray-100">
                         <span class="text-[11px] text-gray-500">Signed in</span>
-                        <span id="mobileNavUsername" class="text-xs font-semibold text-gray-900 truncate max-w-[140px]"></span>
+                        <span id="mobileNavUsername"
+                            class="text-xs font-semibold text-gray-900 truncate max-w-[140px]"></span>
                     </div>
-                    <button type="button" id="mobileLogoutBtn" class="btn-secondary w-full py-2 text-xs">Sign Out</button>
+                    <button type="button" id="mobileLogoutBtn" class="btn-secondary w-full py-2 text-xs">Sign
+                        Out</button>
                 </div>
             </div>
         </div>
@@ -332,7 +336,8 @@
                     <i class="fa-solid fa-solar-panel text-lg"></i>
                 </div>
                 <p class="text-sm font-medium text-gray-800">Enter your system details above and click
-                    <strong>Predict</strong> to view the forecast.</p>
+                    <strong>Predict</strong> to view the forecast.
+                </p>
                 <p class="text-xs text-gray-600 mt-1">Or sign in to view daily forecasts automatically across day tabs.
                 </p>
             </div>
@@ -744,7 +749,8 @@
                     <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-book-open"></i></span>
                     <div>
                         <h1 class="text-lg font-bold text-gray-900">App Guide &amp; User Manual</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Everything you need to get accurate solar forecasts and optimize daily energy usage.</p>
+                        <p class="text-xs text-gray-600 mt-0.5">Everything you need to get accurate solar forecasts and
+                            optimize daily energy usage.</p>
                     </div>
                 </div>
             </div>
@@ -756,8 +762,10 @@
                         <h2 class="text-sm font-semibold text-gray-900">Guest vs. Registered Mode</h2>
                     </div>
                     <p class="text-xs text-gray-600 leading-relaxed">
-                        In <strong>Guest Mode</strong>, enter your panel capacity (kWp), inverter rating (kW), and daily load (kWh), choose any of the next 4 days, and click <strong>Predict</strong>.
-                        <strong>Registered users</strong> save their system profile in Firebase so forecasts load automatically for Today, Tomorrow, Day After Tomorrow, and In 3 Days.
+                        In <strong>Guest Mode</strong>, enter your panel capacity (kWp), inverter rating (kW), and daily
+                        load (kWh), choose any of the next 4 days, and click <strong>Predict</strong>.
+                        <strong>Registered users</strong> save their system profile in Firebase so forecasts load
+                        automatically for Today, Tomorrow, Day After Tomorrow, and In 3 Days.
                     </p>
                 </div>
 
@@ -767,7 +775,9 @@
                         <h2 class="text-sm font-semibold text-gray-900">Live Weather &amp; Solar Forecast</h2>
                     </div>
                     <p class="text-xs text-gray-600 leading-relaxed">
-                        Every time you switch day tabs, refresh, or press Predict, the app fetches live hourly weather for Bahawalpur from Open-Meteo (irradiance, cloud cover, temperature, humidity, wind, rain) and runs our trained XGBoost model for a fresh hourly forecast.
+                        Every time you switch day tabs, refresh, or press Predict, the app fetches live hourly weather
+                        for Bahawalpur from Open-Meteo (irradiance, cloud cover, temperature, humidity, wind, rain) and
+                        runs our trained XGBoost model for a fresh hourly forecast.
                     </p>
                 </div>
 
@@ -777,7 +787,9 @@
                         <h2 class="text-sm font-semibold text-gray-900">Peak Hours &amp; Appliance Scheduling</h2>
                     </div>
                     <p class="text-xs text-gray-600 leading-relaxed">
-                        The <strong>Daily Usage Guidance</strong> card highlights the 3-hour peak solar window (e.g., 11:00–14:00), compares predicted generation against your daily consumption, and advises when to run heavy loads like ACs, water pumps, or washing machines.
+                        The <strong>Daily Usage Guidance</strong> card highlights the 3-hour peak solar window (e.g.,
+                        11:00–14:00), compares predicted generation against your daily consumption, and advises when to
+                        run heavy loads like ACs, water pumps, or washing machines.
                     </p>
                 </div>
 
@@ -787,7 +799,9 @@
                         <h2 class="text-sm font-semibold text-gray-900">History &amp; Smart Alerts</h2>
                     </div>
                     <p class="text-xs text-gray-600 leading-relaxed">
-                        Browse past predictions in <strong>History</strong>; clicking <em>View</em> loads both that day's forecast and its weather card. Enable alerts in your Profile to receive daily peak-hour notifications and low-generation warnings.
+                        Browse past predictions in <strong>History</strong>; clicking <em>View</em> loads both that
+                        day's forecast and its weather card. Enable alerts in your Profile to receive daily peak-hour
+                        notifications and low-generation warnings.
                     </p>
                 </div>
             </div>
@@ -800,7 +814,8 @@
                     <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-sun"></i></span>
                     <div>
                         <h1 class="text-lg font-bold text-gray-900">About Solar Forecast</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Photovoltaic Generation Forecasting for Bahawalpur, Pakistan.</p>
+                        <p class="text-xs text-gray-600 mt-0.5">Photovoltaic Generation Forecasting for Bahawalpur,
+                            Pakistan.</p>
                     </div>
                 </div>
             </div>
@@ -808,7 +823,10 @@
             <div class="card p-6 space-y-4">
                 <h2 class="text-base font-semibold text-gray-900">Project Overview</h2>
                 <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                    <strong>Solar Forecast</strong> helps homeowners, businesses, and solar engineers in Bahawalpur predict hourly photovoltaic energy output up to 4 days in advance. By combining real-time meteorological telemetry with machine learning, users can optimize appliance scheduling, reduce grid reliance, and anticipate cloudy or low-yield days.
+                    <strong>Solar Forecast</strong> helps homeowners, businesses, and solar engineers in Bahawalpur
+                    predict hourly photovoltaic energy output up to 4 days in advance. By combining real-time
+                    meteorological telemetry with machine learning, users can optimize appliance scheduling, reduce grid
+                    reliance, and anticipate cloudy or low-yield days.
                 </p>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
@@ -832,7 +850,8 @@
 
             <div class="card p-6 space-y-3">
                 <h2 class="text-base font-semibold text-gray-900">Development Team</h2>
-                <p class="text-xs text-gray-600">Final Year / Research Project developed at <strong>Islamia University of Bahawalpur</strong>:</p>
+                <p class="text-xs text-gray-600">Final Year / Research Project developed at <strong>Islamia University
+                        of Bahawalpur</strong>:</p>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div class="p-3.5 rounded-lg border border-gray-200 bg-white">
                         <p class="text-sm font-semibold text-gray-900">Khuzema Qayyum</p>
@@ -857,7 +876,8 @@
                     <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-envelope"></i></span>
                     <div>
                         <h1 class="text-lg font-bold text-gray-900">Contact &amp; Support</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Reach out for technical questions, feedback, or academic collaboration.</p>
+                        <p class="text-xs text-gray-600 mt-0.5">Reach out for technical questions, feedback, or academic
+                            collaboration.</p>
                     </div>
                 </div>
             </div>
@@ -865,10 +885,12 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div class="lg:col-span-5 space-y-3">
                     <div class="card p-4 flex items-start gap-3">
-                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-building-columns"></i></span>
+                        <span class="icon-badge bg-amber-100 text-amber-700"><i
+                                class="fa-solid fa-building-columns"></i></span>
                         <div>
                             <p class="text-xs font-semibold text-gray-900">Institution</p>
-                            <p class="text-xs text-gray-600 mt-0.5">The Islamia University of Bahawalpur (IUB), Bahawalpur, Punjab, Pakistan</p>
+                            <p class="text-xs text-gray-600 mt-0.5">The Islamia University of Bahawalpur (IUB),
+                                Bahawalpur, Punjab, Pakistan</p>
                         </div>
                     </div>
                     <div class="card p-4 flex items-start gap-3">
@@ -879,34 +901,45 @@
                         </div>
                     </div>
                     <div class="card p-4 flex items-start gap-3">
-                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i class="fa-solid fa-location-dot"></i></span>
+                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i
+                                class="fa-solid fa-location-dot"></i></span>
                         <div>
                             <p class="text-xs font-semibold text-gray-900">Forecast Region</p>
-                            <p class="text-xs text-gray-600 mt-0.5">Bahawalpur (29.3544° N, 71.6911° E &middot; Asia/Karachi)</p>
+                            <p class="text-xs text-gray-600 mt-0.5">Bahawalpur (29.3544° N, 71.6911° E &middot;
+                                Asia/Karachi)</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="lg:col-span-7 card p-6 space-y-4">
-                    <h2 class="text-base font-semibold text-gray-900 border-b border-gray-200 pb-2.5">Send a Message</h2>
+                    <h2 class="text-base font-semibold text-gray-900 border-b border-gray-200 pb-2.5">Send a Message
+                    </h2>
                     <form id="contactForm" class="space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label for="contactName" class="block text-xs font-medium text-gray-700 mb-1">Your Name</label>
-                                <input type="text" id="contactName" required class="input-field" placeholder="e.g. Ali Raza">
+                                <label for="contactName" class="block text-xs font-medium text-gray-700 mb-1">Your
+                                    Name</label>
+                                <input type="text" id="contactName" required class="input-field"
+                                    placeholder="e.g. Ali Raza">
                             </div>
                             <div>
-                                <label for="contactEmail" class="block text-xs font-medium text-gray-700 mb-1">Email</label>
-                                <input type="email" id="contactEmail" required class="input-field" placeholder="you@example.com">
+                                <label for="contactEmail"
+                                    class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                                <input type="email" id="contactEmail" required class="input-field"
+                                    placeholder="you@example.com">
                             </div>
                         </div>
                         <div>
-                            <label for="contactSubject" class="block text-xs font-medium text-gray-700 mb-1">Subject</label>
-                            <input type="text" id="contactSubject" required class="input-field" placeholder="Forecast feedback or inquiry">
+                            <label for="contactSubject"
+                                class="block text-xs font-medium text-gray-700 mb-1">Subject</label>
+                            <input type="text" id="contactSubject" required class="input-field"
+                                placeholder="Forecast feedback or inquiry">
                         </div>
                         <div>
-                            <label for="contactMessage" class="block text-xs font-medium text-gray-700 mb-1">Message</label>
-                            <textarea id="contactMessage" rows="3" required class="input-field" placeholder="Write your message..."></textarea>
+                            <label for="contactMessage"
+                                class="block text-xs font-medium text-gray-700 mb-1">Message</label>
+                            <textarea id="contactMessage" rows="3" required class="input-field"
+                                placeholder="Write your message..."></textarea>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <button type="submit" class="btn-primary px-4 py-2 text-xs">Send Message</button>
@@ -921,10 +954,12 @@
         <section id="viewPrivacy" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
             <div class="card card-indigo p-6">
                 <div class="flex items-center gap-3">
-                    <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-user-shield"></i></span>
+                    <span class="icon-badge bg-indigo-100 text-indigo-700"><i
+                            class="fa-solid fa-user-shield"></i></span>
                     <div>
                         <h1 class="text-lg font-bold text-gray-900">Privacy Policy</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Last updated: December 2026 &middot; Transparent data handling for Web &amp; Mobile Apps.</p>
+                        <p class="text-xs text-gray-600 mt-0.5">Last updated: December 2026 &middot; Transparent data
+                            handling for Web &amp; Mobile Apps.</p>
                     </div>
                 </div>
             </div>
@@ -932,19 +967,27 @@
             <div class="card p-6 space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900 mb-1">1. Information We Collect</h2>
-                    <p>When you register an account, we store your email/username and your solar system configuration (system name, panel capacity in kWp, inverter rating in kW, daily consumption target, and alert preferences) in Google Firebase Authentication and Cloud Firestore.</p>
+                    <p>When you register an account, we store your email/username and your solar system configuration
+                        (system name, panel capacity in kWp, inverter rating in kW, daily consumption target, and alert
+                        preferences) in Google Firebase Authentication and Cloud Firestore.</p>
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900 mb-1">2. Forecast &amp; Weather Data</h2>
-                    <p>Guest predictions are processed in real time without creating a user profile. For registered users, daily forecast summaries are saved in your private Firestore history so you can review past solar performance. Live weather telemetry is retrieved from Open-Meteo for Bahawalpur coordinates.</p>
+                    <p>Guest predictions are processed in real time without creating a user profile. For registered
+                        users, daily forecast summaries are saved in your private Firestore history so you can review
+                        past solar performance. Live weather telemetry is retrieved from Open-Meteo for Bahawalpur
+                        coordinates.</p>
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900 mb-1">3. Notifications &amp; Local Preferences</h2>
-                    <p>Theme preference (Light/Dark) is stored locally on your device. Browser and mobile push notifications are only triggered if you enable solar alerts and grant notification permission on your device.</p>
+                    <p>Theme preference (Light/Dark) is stored locally on your device. Browser and mobile push
+                        notifications are only triggered if you enable solar alerts and grant notification permission on
+                        your device.</p>
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-gray-900 mb-1">4. Data Security &amp; Control</h2>
-                    <p>We do not sell, rent, or share personal account data with third-party advertisers. You may update your system settings or request account deletion through an administrator at any time.</p>
+                    <p>We do not sell, rent, or share personal account data with third-party advertisers. You may update
+                        your system settings or request account deletion through an administrator at any time.</p>
                 </div>
             </div>
         </section>
@@ -1045,7 +1088,8 @@
             <button type="button" class="footer-nav-link hover:underline" data-view="contact">Contact</button>
             <button type="button" class="footer-nav-link hover:underline" data-view="privacy">Privacy Policy</button>
         </div>
-        <p>Developed by <span class="font-medium text-gray-700">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span></p>
+        <p>Developed by <span class="font-medium text-gray-700">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span>
+        </p>
         <p>Islamia University of Bahawalpur</p>
     </footer>
 
@@ -1062,7 +1106,7 @@
                 window.SOLAR_API_BASE = 'https://solar-predictions.onrender.com';
             }
             if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.protocol === 'http:')) {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
+                navigator.serviceWorker.register('./sw.js').catch(() => { });
             }
         })();
     </script>
