@@ -731,6 +731,8 @@ function buildDayTabs() {
 }
 
 async function loadGuestDayForecast(date) {
+    byId('loadingDashboardContent')?.classList.remove('hidden');
+    byId('loadingDashboardError')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.remove('hidden');
     byId('guestEmptyState')?.classList.add('hidden');
     byId('dashboardResults')?.classList.add('hidden');
@@ -750,12 +752,19 @@ async function loadGuestDayForecast(date) {
         const pred = await apiPredict(date, cap, inv);
         renderDashboard(pred, cons);
     } catch (err) {
-        byId('loadingDashboardState').innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
+        byId('loadingDashboardContent')?.classList.add('hidden');
+        const errEl = byId('loadingDashboardError');
+        if (errEl) {
+            errEl.textContent = err.message || 'Prediction failed.';
+            errEl.classList.remove('hidden');
+        }
     }
 }
 
 async function loadLoggedInDayForecast(date) {
     if (!currentUser) return;
+    byId('loadingDashboardContent')?.classList.remove('hidden');
+    byId('loadingDashboardError')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.remove('hidden');
     byId('dashboardResults')?.classList.add('hidden');
     try {
@@ -768,7 +777,12 @@ async function loadLoggedInDayForecast(date) {
         const pred = await apiPredict(date, currentUser.capacity_kwp, currentUser.inverter_kw);
         renderDashboard(pred, currentUser.daily_consumption_kwh);
     } catch (err) {
-        byId('loadingDashboardState').innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
+        byId('loadingDashboardContent')?.classList.add('hidden');
+        const errEl = byId('loadingDashboardError');
+        if (errEl) {
+            errEl.textContent = err.message || 'Prediction failed.';
+            errEl.classList.remove('hidden');
+        }
     }
 }
 
@@ -1355,6 +1369,9 @@ function toggleTheme() {
 // 9. INITIALIZATION
 // ------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+        byId('siteSplash')?.classList.add('hide');
+    }, 1150);
     wakeUpServer();
     syncThemeButtonUI();
     trackAnalytics('page_views');
