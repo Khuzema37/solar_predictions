@@ -138,6 +138,14 @@ body {
     justify-content: center;
 }
 
+.app-sidebar.collapsed #openLoginBtn,
+.app-sidebar.collapsed #openRegisterBtn,
+.app-sidebar.collapsed #logoutBtn {
+    padding-left: 0;
+    padding-right: 0;
+    gap: 0;
+}
+
 .app-main {
     flex: 1;
     min-width: 0;

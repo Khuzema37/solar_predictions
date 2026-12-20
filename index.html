@@ -129,13 +129,15 @@
             <div class="p-3 border-t border-gray-200 space-y-2 shrink-0">
                 <div id="guestAuthActions">
                     <div class="space-y-1.5">
-                        <button type="button" id="openLoginBtn" class="btn-secondary w-full py-2 text-xs">
+                        <button type="button" id="openLoginBtn" title="Sign In"
+                            class="btn-secondary w-full py-2 text-xs flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-right-to-bracket text-xs"></i>
                             <span class="sidebar-label">Sign In</span>
-                            <i class="fa-solid fa-right-to-bracket lg:hidden"></i>
                         </button>
-                        <button type="button" id="openRegisterBtn" class="btn-primary w-full py-2 text-xs">
+                        <button type="button" id="openRegisterBtn" title="Create Account"
+                            class="btn-primary w-full py-2 text-xs flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-user-plus text-xs"></i>
                             <span class="sidebar-label">Create Account</span>
-                            <i class="fa-solid fa-user-plus lg:hidden"></i>
                         </button>
                     </div>
                 </div>
@@ -542,8 +544,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                     <div>
                                         <h3 class="text-sm font-semibold text-gray-900">Generation vs. Consumption</h3>
-                                        <p class="text-xs text-gray-500">Daily total comparison (hourly consumption not
-                                            recorded)</p>
+                                        <p class="text-xs text-gray-500">Daily total comparison</p>
                                     </div>
                                     <span id="guidanceStatusBadge" class="status-badge active">--</span>
                                 </div>
@@ -557,8 +558,7 @@
                             <div class="lg:col-span-6 card p-5 flex flex-col space-y-3">
                                 <div>
                                     <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
-                                    <p class="text-xs text-gray-500">Observations computed from current forecast &amp;
-                                        system data</p>
+                                    <p class="text-xs text-gray-500">Key takeaways for this day</p>
                                 </div>
                                 <div id="solarInsightsList" class="space-y-2.5 flex-1"></div>
                             </div>
@@ -568,11 +568,8 @@
                         <div class="card p-5 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <h3 class="text-sm font-semibold text-gray-900">Appliance Scheduling Recommendations
-                                    </h3>
-                                    <p class="text-xs text-gray-500">Suggested operating windows based on predicted
-                                        solar generation and inverter rating. Not a guarantee of 100% solar operation.
-                                    </p>
+                                    <h3 class="text-sm font-semibold text-gray-900">Appliance Scheduling</h3>
+                                    <p class="text-xs text-gray-500">Suggested windows for heavy loads</p>
                                 </div>
                                 <span id="guidancePeakWindow" class="status-badge peak tabular-nums">--</span>
                             </div>
@@ -590,8 +587,8 @@
                             <div>
                                 <h2 id="historyHeading" class="text-lg font-semibold text-gray-900">Forecast History
                                 </h2>
-                                <p id="historySubheading" class="text-xs text-gray-500 mt-0.5">Historical daily
-                                    forecasts. Actual measured generation is shown only when recorded.</p>
+                                <p id="historySubheading" class="text-xs text-gray-500 mt-0.5">Past daily forecasts and
+                                    peak windows.</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <input type="search" id="historySearchInput" placeholder="Filter by date..."
