@@ -8,6 +8,7 @@ import {
     onAuthStateChanged,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
+    sendPasswordResetEmail,
     signOut
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
 import {
@@ -74,11 +75,16 @@ let siteConfig = {
 let forecastBundles = {};
 let selectedDayOffset = 0;
 let latestPrediction = null;
+let latestConsumptionKwh = 12.0;
+let chartUnit = 'kwh';
 let yieldChartInstance = null;
+let genVsConsChartInstance = null;
+let analyticsTrendChartInstance = null;
 let adminTrafficChart = null;
 let adminCapacityChart = null;
 let adminUsersChart = null;
 let lastAdminData = null;
+let cachedHistoryRows = [];
 
 async function trackAnalytics(field) {
     try {
@@ -162,6 +168,8 @@ function updateWeatherCard(date, payloadFallback = null) {
         const maxTemp = Number(d.temperature_2m_max?.[0] ?? 0);
         const rain = Number(d.precipitation_sum?.[0] ?? 0);
 
+        const tempArr = (h.temperature_2m || []).map(Number).filter(Number.isFinite);
+        const minTemp = tempArr.length ? Math.min(...tempArr) : null;
         const gtiArr = (h.global_tilted_irradiance || []).map(Number);
         const cloudArr = (h.cloud_cover || []).map(Number);
         const windArr = (h.wind_speed_10m || []).map(Number);
@@ -179,11 +187,29 @@ function updateWeatherCard(date, payloadFallback = null) {
         setText('weatherCardDate', date);
         setText('weatherCardCondition', weatherDescription(code));
         setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
+        setText('weatherCardMinTemp', minTemp !== null ? `${fmt(minTemp, 1)} °C` : '-- °C');
         setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
         setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
         setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
         setText('weatherCardWind', `${fmt(avgWind, 1)} km/h`);
         setText('weatherCardHumidity', `${fmt(avgHum, 0)}%`);
+
+        const impactEl = byId('weatherImpactSummary');
+        if (impactEl) {
+            let msg = '';
+            if (rain >= 2) {
+                msg = `Rainfall (${fmt(rain, 1)} mm) and cloud cover (${fmt(avgClouds, 0)}%) are likely to lower daytime solar output.`;
+            } else if (avgClouds >= 60) {
+                msg = `Heavy daylight cloud cover (~${fmt(avgClouds, 0)}%) is expected to reduce irradiance and solar generation.`;
+            } else if (avgClouds >= 30) {
+                msg = `Partly cloudy conditions (~${fmt(avgClouds, 0)}%) may cause moderate fluctuations around peak hours.`;
+            } else {
+                msg = `Mostly clear skies (~${fmt(avgClouds, 0)}% clouds) with peak GTI of ${fmt(peakGti, 0)} W/m² favor strong generation.`;
+            }
+            if (maxTemp >= 38) msg += ` High heat (${fmt(maxTemp, 1)} °C) can slightly reduce panel efficiency.`;
+            const span = impactEl.querySelector('span');
+            if (span) span.textContent = msg;
+        }
         return;
     }
 
@@ -499,26 +525,85 @@ function renderChart(hourly) {
     if (yieldChartInstance) yieldChartInstance.destroy();
 
     const isDark = document.documentElement.classList.contains('dark');
-    const tickColor = isDark ? '#94a3b8' : '#64748b';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.06)';
-    const lineColor = isDark ? '#fbbf24' : '#d97706';
-    const fillColor = isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(217, 119, 6, 0.10)';
+    const tickColor = isDark ? '#94A3B8' : '#64748B';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+    const lineColor = isDark ? '#22C55E' : '#16A34A';
+    const fillColor = isDark ? 'rgba(34, 197, 94, 0.15)' : 'rgba(22, 163, 74, 0.12)';
+
+    const isKw = chartUnit === 'kw';
+    setText('hourlyChartSubtitle', isKw
+        ? 'Average hourly power output (kW, PKT)'
+        : 'Predicted energy per hour (kWh, PKT)');
+
+    const dataVals = hourly.map(r => Number(r.predicted_energy_kwh || 0));
+    const peakVal = Math.max(...dataVals, 0);
 
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: hourly.map(r => r.time.slice(11, 16)),
             datasets: [{
-                label: 'Energy (kWh)',
-                data: hourly.map(r => r.predicted_energy_kwh),
+                label: isKw ? 'Avg Power (kW)' : 'Energy (kWh)',
+                data: dataVals,
                 borderColor: lineColor,
                 backgroundColor: fillColor,
-                borderWidth: 2.5,
+                borderWidth: 2.25,
                 fill: true,
-                tension: 0.35,
-                pointRadius: 2.5,
+                tension: 0.32,
+                pointRadius: dataVals.map(v => (peakVal > 0 && v === peakVal ? 5 : 2)),
                 pointHoverRadius: 5,
-                pointBackgroundColor: lineColor
+                pointBackgroundColor: dataVals.map(v => (peakVal > 0 && v === peakVal ? '#F59E0B' : lineColor))
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: c => `~${fmt(c.parsed.y, 3)} ${isKw ? 'kW' : 'kWh'}`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+                    title: { display: false }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: gridColor },
+                    ticks: { color: tickColor },
+                    title: { display: true, text: isKw ? 'kW' : 'kWh', color: tickColor }
+                }
+            }
+        }
+    });
+}
+
+function renderGenVsConsChart(generationKwh, consumptionKwh) {
+    const canvas = byId('genVsConsChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (genVsConsChartInstance) genVsConsChartInstance.destroy();
+
+    const isDark = document.documentElement.classList.contains('dark');
+    const tickColor = isDark ? '#94A3B8' : '#64748B';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+    const diff = generationKwh - consumptionKwh;
+
+    genVsConsChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Predicted Solar', 'Daily Usage', diff >= 0 ? 'Estimated Surplus' : 'Estimated Deficit'],
+            datasets: [{
+                data: [generationKwh, consumptionKwh, Math.abs(diff)],
+                backgroundColor: ['#16A34A', '#3B82F6', diff >= 0 ? '#22C55E' : '#F59E0B'],
+                borderRadius: 8,
+                maxBarThickness: 56
             }]
         },
         options: {
@@ -526,48 +611,71 @@ function renderChart(hourly) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 3)} kWh` } }
+                tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 2)} kWh` } }
             },
             scales: {
-                x: {
-                    grid: { display: false },
-                    ticks: { color: tickColor },
-                    title: { display: true, text: 'Time (PKT)', color: tickColor }
-                },
-                y: {
-                    beginAtZero: true,
-                    grid: { color: gridColor },
-                    ticks: { color: tickColor },
-                    title: { display: true, text: 'kWh / hour', color: tickColor }
-                }
+                x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: 'kWh', color: tickColor } }
             }
         }
     });
 }
 
+function updateDashboardGreeting(targetDate) {
+    const hourPK = Number(new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Karachi', hour: '2-digit', hour12: false
+    }).format(new Date()));
+    const greet = hourPK < 12 ? 'Good morning' : hourPK < 17 ? 'Good afternoon' : 'Good evening';
+    const namePart = currentUser?.username ? `, ${currentUser.username}` : '';
+    setText('dashboardGreeting', `${greet}${namePart}`);
+    setText('dashboardSubtitle', targetDate
+        ? `Showing solar forecast for ${formatDayTabLabel(targetDate)} (${targetDate}) · Bahawalpur`
+        : 'Here is your solar energy forecast for Bahawalpur.');
+    setText('lastUpdatedLabel', new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit'
+    }).format(new Date()));
+}
+
 function renderDashboard(payload, consumptionKwh) {
     latestPrediction = payload;
+    latestConsumptionKwh = Number(consumptionKwh || 12.0);
     updateWeatherCard(payload.date, payload);
+    updateDashboardGreeting(payload.date);
+
     const capacity = payload.system.capacity_kwp;
     const stats = analyzeHourly(payload.hourly, capacity);
     const outlook = payload.outlook || {};
+    const peakPowerKw = Math.max(0, Number(stats.peak?.energy || 0));
 
-    setText('resultTotalKwh', `~${fmt(payload.total_daily_kwh, 2)}`);
-    setText('resultDateSubtitle', `${payload.date} · ${fmt(capacity, 1)} kWp / ${fmt(payload.system.inverter_kw, 1)} kW`);
+    // Hero card
+    setText('resultTotalKwh', `${fmt(payload.total_daily_kwh, 2)}`);
+    setText('resultSummaryLine', `Your ${fmt(capacity, 1)} kWp system is expected to generate approximately ${fmt(payload.total_daily_kwh, 1)} kWh on ${payload.date}.`);
     setText('weatherBadge', `${weatherDescription(Number(outlook.weather_code))} · ${fmt(outlook.max_temperature_c, 0)}°C`);
+    setText('heroPeakHour', stats.peakHour);
+    setText('heroMaxPower', `${fmt(peakPowerKw, 2)} kW`);
+    setText('heroCapacity', `${fmt(capacity, 1)} kWp`);
     setText('weatherSummaryShort', `Clouds ${fmt(stats.avgCloud, 0)}% · Rain ${fmt(outlook.precipitation_mm, 1)} mm`);
 
+    // 4 KPI Cards
+    const diff = payload.total_daily_kwh - latestConsumptionKwh;
+    const cov = latestConsumptionKwh > 0 ? (payload.total_daily_kwh / latestConsumptionKwh) * 100 : 0;
+
+    setText('kpiGeneration', `${fmt(payload.total_daily_kwh, 2)} kWh`);
+    setText('kpiGenerationNote', `~${fmt(cov, 0)}% of daily consumption`);
+    setText('kpiConsumption', `${fmt(latestConsumptionKwh, 1)} kWh`);
+    setText('kpiBalance', `${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff), 2)} kWh`);
+    setText('kpiBalanceNote', diff >= 0 ? 'Theoretical daily surplus' : 'Expected grid energy needed');
+
+    const balIcon = byId('kpiBalanceIcon');
+    if (balIcon) {
+        balIcon.className = `icon-badge w-8 h-8 text-xs ${diff >= 0 ? 'badge-green' : 'badge-amber'}`;
+    }
+
     setText('resultPeakWindow', stats.peakWindow);
-    setText('resultPeakNote', `Peak hour at ${stats.peakHour} (~${fmt(stats.bestTotal / 3, 2)} kW avg)`);
+    setText('resultPeakNote', `Peak ~${fmt(peakPowerKw, 2)} kW at ${stats.peakHour}`);
+    setText('guidancePeakWindow', `Peak: ${stats.peakWindow}`);
 
-    const diff = payload.total_daily_kwh - consumptionKwh;
-    const cov = consumptionKwh > 0 ? (payload.total_daily_kwh / consumptionKwh) * 100 : 0;
-    const clampedCov = Math.min(100, Math.max(0, cov));
-    setText('resultCoveragePct', `~${fmt(cov, 0)}%`);
-    setText('resultCoverageNote', diff >= 0
-        ? `~+${fmt(diff, 1)} kWh surplus vs ${fmt(consumptionKwh, 1)} kWh usage`
-        : `~${fmt(Math.abs(diff), 1)} kWh below ${fmt(consumptionKwh, 1)} kWh usage`);
-
+    // Status badge & surplus explanation
     const statusBadge = byId('guidanceStatusBadge');
     if (statusBadge) {
         if (diff >= 0) {
@@ -578,29 +686,90 @@ function renderDashboard(payload, consumptionKwh) {
             statusBadge.textContent = 'Grid-Assisted';
         }
     }
-    setText('guidanceCoverageLabel', `~${fmt(cov, 0)}% (~${fmt(payload.total_daily_kwh, 1)} / ${fmt(consumptionKwh, 1)} kWh)`);
-    const bar = byId('guidanceProgressBar');
-    if (bar) {
-        bar.style.width = `${clampedCov}%`;
-        bar.className = `h-full rounded-full transition-all duration-500 ${diff >= 0 ? 'bg-emerald-500' : 'bg-amber-500'}`;
+    setText('surplusExplanation', diff >= 0
+        ? `Predicted daily generation exceeds configured consumption by ~${fmt(diff, 1)} kWh. Whether this surplus is exported, stored in batteries, or unused depends on your net-metering and battery setup.`
+        : `Predicted daily generation is ~${fmt(Math.abs(diff), 1)} kWh below configured consumption. Grid or battery supply will likely be needed to cover the difference.`);
+
+    // Solar Insights (computed from real forecast data)
+    const insightsEl = byId('solarInsightsList');
+    if (insightsEl) {
+        const insights = [
+            {
+                icon: 'fa-chart-simple',
+                cls: 'badge-green',
+                title: 'Expected Production',
+                text: `${fmt(payload.total_daily_kwh, 2)} kWh forecasted (${fmt(payload.total_daily_kwh / Math.max(capacity, 0.1), 2)} kWh/kWp specific yield).`
+            },
+            {
+                icon: 'fa-cloud',
+                cls: stats.avgCloud >= 50 ? 'badge-amber' : 'badge-blue',
+                title: 'Cloud Cover Impact',
+                text: `Average daylight cloud cover is ${fmt(stats.avgCloud, 0)}% (${weatherDescription(Number(outlook.weather_code))}).`
+            },
+            {
+                icon: 'fa-clock',
+                cls: 'badge-amber',
+                title: 'Best 3-Hour Window',
+                text: `${stats.peakWindow} is expected to deliver ~${fmt(stats.bestTotal, 2)} kWh (~${fmt(stats.bestTotal / 3, 2)} kW avg).`
+            },
+            {
+                icon: 'fa-scale-balanced',
+                cls: diff >= 0 ? 'badge-green' : 'badge-amber',
+                title: 'Consumption Balance',
+                text: diff >= 0
+                    ? `Estimated coverage of ~${fmt(cov, 0)}% with a theoretical surplus of +${fmt(diff, 1)} kWh.`
+                    : `Estimated coverage of ~${fmt(cov, 0)}% with a deficit of ${fmt(Math.abs(diff), 1)} kWh.`
+            }
+        ];
+        insightsEl.innerHTML = insights.map(it => `
+            <div class="sub-tile p-3 flex items-start gap-3">
+                <span class="icon-badge ${it.cls} w-8 h-8 text-xs mt-0.5"><i class="fa-solid ${it.icon}"></i></span>
+                <div class="min-w-0">
+                    <p class="text-xs font-semibold text-gray-900">${escapeHtml(it.title)}</p>
+                    <p class="text-xs text-gray-500 mt-0.5">${escapeHtml(it.text)}</p>
+                </div>
+            </div>
+        `).join('');
     }
 
-    setText('guidancePeakWindow', stats.peakWindow);
-    setText('guidanceNetBalance', diff >= 0 ? `~+${fmt(diff, 1)} kWh` : `~-${fmt(Math.abs(diff), 1)} kWh`);
-    setText('guidanceNetNote', diff >= 0 ? 'Estimated daily surplus' : 'Estimated grid import needed');
-
-    if (stats.avgCloud >= 50) {
-        setText('guidanceTipTitle', 'Stagger Heavy Loads');
-        setText('guidanceTipDetail', `Cloudy (~${fmt(stats.avgCloud, 0)}%); avoid running multiple heavy loads at once.`);
-    } else if (diff >= 0) {
-        setText('guidanceTipTitle', 'Maximize Daytime Use');
-        setText('guidanceTipDetail', `Peak hour is ${stats.peakHour}; run flexible tasks before late afternoon.`);
-    } else {
-        setText('guidanceTipTitle', 'Shift to Peak Window');
-        setText('guidanceTipDetail', `Concentrate flexible usage inside ${stats.peakWindow} to cut grid draw.`);
+    // Appliance Scheduling Recommendations
+    const appGrid = byId('applianceScheduleGrid');
+    if (appGrid) {
+        const invKw = Number(payload.system.inverter_kw || capacity);
+        const avgPeakKw = stats.bestTotal / 3;
+        const appliances = [
+            { name: 'Air Conditioner', icon: 'fa-snowflake', estKwh: '1.5–2.2 kWh/hr', reqKw: 1.8 },
+            { name: 'Washing Machine', icon: 'fa-shirt', estKwh: '0.5–1.0 kWh/cycle', reqKw: 1.0 },
+            { name: 'Water Pump', icon: 'fa-droplet', estKwh: '0.8–1.5 kWh/hr', reqKw: 1.2 },
+            { name: 'Electric Iron', icon: 'fa-plug', estKwh: '1.0–1.4 kWh/hr', reqKw: 1.2 }
+        ];
+        appGrid.innerHTML = appliances.map(ap => {
+            const fitsInverter = invKw >= ap.reqKw;
+            const goodSolar = avgPeakKw >= ap.reqKw * 0.85;
+            const badgeCls = !fitsInverter ? 'danger' : (goodSolar ? 'active' : 'peak');
+            const badgeText = !fitsInverter ? 'Exceeds Inverter' : (goodSolar ? 'Good Fit' : 'Partial Solar');
+            const reason = !fitsInverter
+                ? `Rated ~${ap.reqKw} kW exceeds ${fmt(invKw, 1)} kW inverter limit.`
+                : goodSolar
+                    ? `Peak window averages ~${fmt(avgPeakKw, 1)} kW, suitable for shifting.`
+                    : `Cloudy/moderate peak (~${fmt(avgPeakKw, 1)} kW); stagger with other loads.`;
+            return `
+                <div class="sub-tile p-3.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-gray-900 flex items-center gap-1.5">
+                            <i class="fa-solid ${ap.icon} text-[#16A34A]"></i> ${escapeHtml(ap.name)}
+                        </span>
+                        <span class="status-badge ${badgeCls}">${badgeText}</span>
+                    </div>
+                    <p class="text-[11px] text-gray-500">Suggested: <strong class="text-gray-800">${escapeHtml(stats.peakWindow)}</strong> &middot; ${escapeHtml(ap.estKwh)}</p>
+                    <p class="text-[11px] text-gray-500">${escapeHtml(reason)}</p>
+                </div>
+            `;
+        }).join('');
     }
 
     renderChart(payload.hourly);
+    renderGenVsConsChart(payload.total_daily_kwh, latestConsumptionKwh);
 
     const tbody = byId('hourlyTableBody');
     tbody.replaceChildren();
@@ -613,9 +782,9 @@ function renderDashboard(payload, consumptionKwh) {
         else if (h.irradiance_w_m2 > 0) { badgeCls = 'low'; badgeText = 'Low'; }
 
         tr.innerHTML = `
-            <td class="py-2 px-2.5 text-gray-800 font-medium">${escapeHtml(h.time.slice(11, 16))}</td>
-            <td class="py-2 px-2.5 text-gray-500">${fmt(h.irradiance_w_m2, 0)} W/m²</td>
-            <td class="py-2 px-2.5 text-gray-900 font-semibold">~${fmt(h.predicted_energy_kwh, 3)} kWh</td>
+            <td class="py-2 px-2.5 text-gray-800 font-medium tabular-nums">${escapeHtml(h.time.slice(11, 16))}</td>
+            <td class="py-2 px-2.5 text-gray-500 tabular-nums">${fmt(h.irradiance_w_m2, 0)} W/m²</td>
+            <td class="py-2 px-2.5 text-gray-900 font-semibold tabular-nums">~${fmt(h.predicted_energy_kwh, 3)} kWh</td>
             <td class="py-2 px-2.5 text-right"><span class="status-badge ${badgeCls}">${badgeText}</span></td>
         `;
         tbody.appendChild(tr);
@@ -624,14 +793,7 @@ function renderDashboard(payload, consumptionKwh) {
     byId('guestEmptyState')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.add('hidden');
     const resultsEl = byId('dashboardResults');
-    if (resultsEl) {
-        resultsEl.classList.remove('hidden');
-        resultsEl.querySelectorAll('.animate-stagger-1, .animate-stagger-2, .animate-stagger-3').forEach(el => {
-            el.style.animation = 'none';
-            void el.offsetWidth;
-            el.style.animation = '';
-        });
-    }
+    if (resultsEl) resultsEl.classList.remove('hidden');
 }
 
 // ------------------------------------------
@@ -789,62 +951,89 @@ async function loadLoggedInDayForecast(date) {
 // ------------------------------------------
 // 6. HISTORY VIEW (FIRESTORE VS GUEST 7 DAYS)
 // ------------------------------------------
+function renderHistoryRows(rows) {
+    const tbody = byId('historyTableBody');
+    const empty = byId('historyEmpty');
+    const tableWrap = byId('historyTableContainer');
+    if (!tbody) return;
+    tbody.replaceChildren();
+    if (!rows.length) {
+        tableWrap?.classList.add('hidden');
+        empty?.classList.remove('hidden');
+        return;
+    }
+    empty?.classList.add('hidden');
+    tableWrap?.classList.remove('hidden');
+
+    rows.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50';
+        const actualText = row.actual_kwh != null ? `${fmt(row.actual_kwh, 2)} kWh` : 'Actual not recorded';
+        tr.innerHTML = `
+            <td class="py-2.5 px-3 font-medium text-gray-900 whitespace-nowrap tabular-nums">${escapeHtml(row.date)}</td>
+            <td class="py-2.5 px-3 text-gray-600 whitespace-nowrap">${fmt(row.capacity_kwp, 1)} kWp / ${fmt(row.inverter_kw, 1)} kW</td>
+            <td class="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap tabular-nums">~${fmt(row.total_daily_kwh, 2)} kWh</td>
+            <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">${escapeHtml(actualText)}</td>
+            <td class="py-2.5 px-3 font-medium text-[#16A34A] whitespace-nowrap tabular-nums">${escapeHtml(row.peak_window || '--')}</td>
+            <td class="py-2.5 px-3 text-right">
+                <button type="button" class="view-hist-btn text-xs font-semibold text-[#16A34A] hover:underline" data-idx="${idx}">View</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('.view-hist-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const row = rows[Number(btn.dataset.idx)];
+            if (!row?.payload) return;
+            switchView('dashboard');
+            renderDashboard(row.payload, row.consumption_kwh);
+        });
+    });
+}
+
 async function loadHistoryView() {
     const loading = byId('historyLoading');
     const tableWrap = byId('historyTableContainer');
-    const tbody = byId('historyTableBody');
+    const empty = byId('historyEmpty');
     const badge = byId('daysSinceBadge');
 
-    loading.classList.remove('hidden');
-    tableWrap.classList.add('hidden');
-    tbody.replaceChildren();
+    loading?.classList.remove('hidden');
+    tableWrap?.classList.add('hidden');
+    empty?.classList.add('hidden');
 
     try {
         if (currentUser) {
             const daysSince = daysSinceDate(currentUser.registered_at);
-            setText('historyHeading', `${currentUser.system_name} — Daily History`);
-            setText('historySubheading', `Tracked daily since registration (${currentUser.registered_at}).`);
+            setText('historyHeading', `${currentUser.system_name} — Forecast History`);
+            setText('historySubheading', `Tracked daily since registration (${currentUser.registered_at}). Actual measured generation is shown only when recorded.`);
             await syncLoggedInHistory();
 
             const histQuery = query(collection(db, 'users', currentUser.uid, 'history'), orderBy('date', 'desc'));
             const snap = await getDocs(histQuery);
-            const items = snap.docs.map(d => d.data());
-
-            badge.textContent = `Day ${daysSince} since registration`;
+            cachedHistoryRows = snap.docs.map(d => {
+                const item = d.data();
+                return {
+                    date: item.date,
+                    capacity_kwp: item.capacity_kwp,
+                    inverter_kw: item.inverter_kw,
+                    total_daily_kwh: item.total_daily_kwh,
+                    actual_kwh: item.actual_kwh ?? null,
+                    peak_window: item.peak_window || '--',
+                    payload: item.payload,
+                    consumption_kwh: currentUser.daily_consumption_kwh
+                };
+            });
+            badge.textContent = `Day ${daysSince}`;
             badge.classList.remove('hidden');
-
-            items.forEach((item, idx) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-gray-50';
-                const dayNum = Math.max(1, Math.round((new Date(item.date) - new Date(currentUser.registered_at)) / 86400000) + 1);
-                tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-medium text-gray-900 whitespace-nowrap">${escapeHtml(item.date)}</td>
-                    <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">Day ${dayNum}</td>
-                    <td class="py-2.5 px-3 text-gray-600 whitespace-nowrap">${fmt(item.capacity_kwp, 1)} kWp / ${fmt(item.inverter_kw, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap">~${fmt(item.total_daily_kwh, 2)} kWh</td>
-                    <td class="py-2.5 px-3 text-amber-700 font-medium whitespace-nowrap">${escapeHtml(item.peak_window || '--')}</td>
-                    <td class="py-2.5 px-3 text-right">
-                        <button type="button" class="view-hist-btn text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            tbody.querySelectorAll('.view-hist-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const item = items[Number(btn.dataset.idx)];
-                    switchView('dashboard');
-                    renderDashboard(item.payload, currentUser.daily_consumption_kwh);
-                });
-            });
         } else {
             badge.classList.add('hidden');
             const cap = Number(byId('guestCapacity')?.value) || 5.0;
             const inv = Number(byId('guestInverter')?.value) || 5.0;
             const cons = Number(byId('guestConsumption')?.value) || 12.0;
 
-            setText('historyHeading', 'Previous 7 Days Solar History');
-            setText('historySubheading', `Bahawalpur estimated generation for a ${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW system.`);
+            setText('historyHeading', 'Previous 7 Days Forecast History');
+            setText('historySubheading', `Estimated output for a ${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW system. Actual measured generation is not recorded in guest mode.`);
 
             const today = todayPK();
             const start7 = addDays(today, -7);
@@ -857,57 +1046,134 @@ async function loadHistoryView() {
                 const d = addDays(today, -i);
                 const pred = await apiPredict(d, cap, inv);
                 const stats = analyzeHourly(pred.hourly, cap);
-                rows.push({ date: d, label: `${i} day${i > 1 ? 's' : ''} ago`, pred, stats });
-            }
-
-            rows.forEach((r, idx) => {
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-gray-50';
-                tr.innerHTML = `
-                    <td class="py-2.5 px-3 font-medium text-gray-900 whitespace-nowrap">${escapeHtml(r.date)}</td>
-                    <td class="py-2.5 px-3 text-gray-500 whitespace-nowrap">${escapeHtml(r.label)}</td>
-                    <td class="py-2.5 px-3 text-gray-600 whitespace-nowrap">${fmt(cap, 1)} kWp / ${fmt(inv, 1)} kW</td>
-                    <td class="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap">~${fmt(r.pred.total_daily_kwh, 2)} kWh</td>
-                    <td class="py-2.5 px-3 text-amber-700 font-medium whitespace-nowrap">${escapeHtml(r.stats.peakWindow)}</td>
-                    <td class="py-2.5 px-3 text-right">
-                        <button type="button" class="view-guest-hist text-xs font-semibold text-gray-900 hover:underline" data-idx="${idx}">View</button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            tbody.querySelectorAll('.view-guest-hist').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const row = rows[Number(btn.dataset.idx)];
-                    switchView('dashboard');
-                    renderDashboard(row.pred, cons);
+                rows.push({
+                    date: d,
+                    capacity_kwp: cap,
+                    inverter_kw: inv,
+                    total_daily_kwh: pred.total_daily_kwh,
+                    actual_kwh: null,
+                    peak_window: stats.peakWindow,
+                    payload: pred,
+                    consumption_kwh: cons
                 });
-            });
+            }
+            cachedHistoryRows = rows;
         }
 
-        loading.classList.add('hidden');
-        tableWrap.classList.remove('hidden');
+        loading?.classList.add('hidden');
+        const filterText = (byId('historySearchInput')?.value || '').trim().toLowerCase();
+        renderHistoryRows(filterText ? cachedHistoryRows.filter(r => r.date.toLowerCase().includes(filterText)) : cachedHistoryRows);
     } catch (err) {
-        loading.textContent = err.message || 'Unable to load history.';
+        if (loading) loading.textContent = err.message || 'Unable to load history.';
     }
 }
 
 // ------------------------------------------
 // 7. VIEW, SITE CONFIG & ADMIN PANEL
 // ------------------------------------------
+const VIEW_TITLES = {
+    dashboard: 'Dashboard',
+    history: 'Forecast History',
+    analytics: 'Analytics',
+    alerts: 'Alerts & Notifications',
+    profile: 'My Solar System',
+    admin: 'Admin Console',
+    guide: 'App Guide',
+    about: 'About',
+    contact: 'Contact',
+    privacy: 'Privacy Policy'
+};
+
+async function loadAnalyticsView() {
+    const loading = byId('analyticsLoading');
+    const canvas = byId('analyticsTrendChart');
+    if (!canvas) return;
+    if (loading) loading.classList.remove('hidden');
+    try {
+        const cap = currentUser ? currentUser.capacity_kwp : (Number(byId('guestCapacity')?.value) || 5.0);
+        const inv = currentUser ? currentUser.inverter_kw : (Number(byId('guestInverter')?.value) || 5.0);
+        const today = todayPK();
+        const start = addDays(today, -6);
+        const end = addDays(today, currentUser ? 3 : 1);
+        const bundles = await fetchWeatherRange(start, end);
+        forecastBundles = { ...forecastBundles, ...bundles };
+
+        const labels = [];
+        const values = [];
+        let cursor = start;
+        while (cursor <= end) {
+            if (forecastBundles[cursor]) {
+                const pred = await apiPredict(cursor, cap, inv);
+                labels.push(formatDayTabLabel(cursor));
+                values.push(Number(pred.total_daily_kwh || 0));
+            }
+            cursor = addDays(cursor, 1);
+        }
+
+        if (analyticsTrendChartInstance) analyticsTrendChartInstance.destroy();
+        const isDark = document.documentElement.classList.contains('dark');
+        const tickColor = isDark ? '#94A3B8' : '#64748B';
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+        analyticsTrendChartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Predicted Daily Energy (kWh)',
+                    data: values,
+                    borderColor: isDark ? '#22C55E' : '#16A34A',
+                    backgroundColor: isDark ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.10)',
+                    borderWidth: 2.25,
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 3.5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 2)} kWh` } } },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: tickColor } },
+                    y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: 'kWh / day', color: tickColor } }
+                }
+            }
+        });
+        if (loading) loading.classList.add('hidden');
+    } catch (err) {
+        if (loading) loading.textContent = err.message || 'Unable to load analytics.';
+    }
+}
+
+function updateAlertsPermissionUI() {
+    const badge = byId('notifPermissionBadge');
+    if (!badge) return;
+    if (!('Notification' in window)) {
+        badge.className = 'status-badge low';
+        badge.textContent = 'Unsupported';
+    } else if (Notification.permission === 'granted') {
+        badge.className = 'status-badge active';
+        badge.textContent = 'Enabled';
+    } else if (Notification.permission === 'denied') {
+        badge.className = 'status-badge danger';
+        badge.textContent = 'Blocked';
+    } else {
+        badge.className = 'status-badge peak';
+        badge.textContent = 'Not Requested';
+    }
+}
+
 function switchView(viewName) {
     currentView = viewName;
     [
-        'viewDashboard', 'viewHistory', 'viewProfile', 'viewAdmin',
-        'viewGuide', 'viewAbout', 'viewContact', 'viewPrivacy'
+        'viewDashboard', 'viewHistory', 'viewAnalytics', 'viewAlerts',
+        'viewProfile', 'viewAdmin', 'viewGuide', 'viewAbout', 'viewContact', 'viewPrivacy'
     ].forEach(id => byId(id)?.classList.add('hidden'));
 
-    document.querySelectorAll('.nav-tab').forEach(tab => {
+    document.querySelectorAll('.sidebar-item[data-view]').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.view === viewName);
     });
-    document.querySelectorAll('.mobile-nav-item[data-view]').forEach(tab => {
-        tab.classList.toggle('active', tab.dataset.view === viewName);
-    });
+    setText('headerPageTitle', VIEW_TITLES[viewName] || 'Solar Forecast');
 
     closeMobileSidebar();
 
@@ -915,6 +1181,14 @@ function switchView(viewName) {
     if (viewName === 'history') {
         byId('viewHistory')?.classList.remove('hidden');
         loadHistoryView();
+    }
+    if (viewName === 'analytics') {
+        byId('viewAnalytics')?.classList.remove('hidden');
+        loadAnalyticsView();
+    }
+    if (viewName === 'alerts') {
+        byId('viewAlerts')?.classList.remove('hidden');
+        updateAlertsPermissionUI();
     }
     if (viewName === 'profile' && currentUser) {
         byId('viewProfile')?.classList.remove('hidden');
@@ -932,15 +1206,15 @@ function switchView(viewName) {
 }
 
 function openMobileSidebar() {
-    byId('mobileSidebar')?.classList.add('open');
-    byId('mobileSidebarBackdrop')?.classList.remove('hidden');
+    byId('appSidebar')?.classList.add('open');
+    byId('sidebarBackdrop')?.classList.remove('hidden');
     byId('mobileMenuOpenBtn')?.setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
 }
 
 function closeMobileSidebar() {
-    byId('mobileSidebar')?.classList.remove('open');
-    byId('mobileSidebarBackdrop')?.classList.add('hidden');
+    byId('appSidebar')?.classList.remove('open');
+    byId('sidebarBackdrop')?.classList.add('hidden');
     byId('mobileMenuOpenBtn')?.setAttribute('aria-expanded', 'false');
     document.body.style.overflow = '';
 }
@@ -1361,7 +1635,10 @@ function toggleTheme() {
     const isDark = document.documentElement.classList.toggle('dark');
     localStorage.setItem('solar_theme', isDark ? 'dark' : 'light');
     syncThemeButtonUI();
-    if (latestPrediction?.hourly) renderChart(latestPrediction.hourly);
+    if (latestPrediction?.hourly) {
+        renderChart(latestPrediction.hourly);
+        renderGenVsConsChart(latestPrediction.total_daily_kwh, latestConsumptionKwh);
+    }
     if (lastAdminData && currentView === 'admin') renderAdminCharts(lastAdminData.users, lastAdminData.dailyAnalytics);
 }
 
@@ -1385,26 +1662,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-    document.querySelectorAll('.nav-tab').forEach(btn => {
-        btn.addEventListener('click', () => switchView(btn.dataset.view));
-    });
-    document.querySelectorAll('.mobile-nav-item[data-view], .footer-nav-link[data-view]').forEach(btn => {
+    document.querySelectorAll('.sidebar-item[data-view], .footer-nav-link[data-view]').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
     byId('brandLink')?.addEventListener('click', e => { e.preventDefault(); switchView('dashboard'); });
 
+    byId('desktopSidebarToggleBtn')?.addEventListener('click', () => {
+        byId('appSidebar')?.classList.toggle('collapsed');
+    });
     byId('mobileMenuOpenBtn')?.addEventListener('click', openMobileSidebar);
-    byId('mobileMenuCloseBtn')?.addEventListener('click', closeMobileSidebar);
-    byId('mobileSidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
-    byId('mobileThemeToggleBtn')?.addEventListener('click', () => { toggleTheme(); closeMobileSidebar(); });
-    byId('mobileTestNotificationBtn')?.addEventListener('click', () => { triggerTestNotification(); closeMobileSidebar(); });
-    byId('mobileOpenLoginBtn')?.addEventListener('click', () => { closeMobileSidebar(); openAuthModal('login'); });
-    byId('mobileOpenRegisterBtn')?.addEventListener('click', () => { closeMobileSidebar(); openAuthModal('register'); });
-    byId('mobileLogoutBtn')?.addEventListener('click', async () => {
-        closeMobileSidebar();
-        await signOut(auth);
-        currentUser = null;
-        await applyAuthState();
+    byId('mobileSidebarCloseBtn')?.addEventListener('click', closeMobileSidebar);
+    byId('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+
+    byId('unitToggleKwh')?.addEventListener('click', () => {
+        chartUnit = 'kwh';
+        byId('unitToggleKwh')?.classList.add('active');
+        byId('unitToggleKw')?.classList.remove('active');
+        if (latestPrediction?.hourly) renderChart(latestPrediction.hourly);
+    });
+    byId('unitToggleKw')?.addEventListener('click', () => {
+        chartUnit = 'kw';
+        byId('unitToggleKw')?.classList.add('active');
+        byId('unitToggleKwh')?.classList.remove('active');
+        if (latestPrediction?.hourly) renderChart(latestPrediction.hourly);
+    });
+
+    byId('historySearchInput')?.addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        renderHistoryRows(q ? cachedHistoryRows.filter(r => r.date.toLowerCase().includes(q)) : cachedHistoryRows);
+    });
+    byId('historyExportBtn')?.addEventListener('click', exportExcel);
+    byId('alertsPageTestBtn')?.addEventListener('click', triggerTestNotification);
+    byId('retryForecastBtn')?.addEventListener('click', () => {
+        const target = addDays(todayPK(), selectedDayOffset);
+        if (currentUser) loadLoggedInDayForecast(target);
+        else loadGuestDayForecast(target);
+    });
+
+    byId('forgotPasswordBtn')?.addEventListener('click', async () => {
+        setText('loginError', '');
+        setText('loginResetMsg', '');
+        const raw = byId('loginUsername')?.value.trim();
+        if (!raw) {
+            setText('loginError', 'Enter your email address first to reset your password.');
+            return;
+        }
+        try {
+            await sendPasswordResetEmail(auth, toAuthEmail(raw));
+            setText('loginResetMsg', 'Password reset email sent. Check your inbox.');
+        } catch (err) {
+            setText('loginError', err.message || 'Unable to send password reset email.');
+        }
     });
 
     byId('contactForm')?.addEventListener('submit', e => {

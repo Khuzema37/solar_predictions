@@ -11,17 +11,17 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#f59e0b">
+    <meta name="theme-color" content="#16A34A">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon.svg">
-    <title>Solar Forecast — Bahawalpur</title>
+    <title>Solar Forecast — Solar Analytics</title>
 
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261214-clean">
+    <link rel="stylesheet" href="style.css?v=20261220-saas">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -32,1038 +32,940 @@
     </script>
 </head>
 
-<body class="antialiased min-h-screen flex flex-col">
+<body class="antialiased">
 
-    <!-- Animated Loading Splash Screen -->
+    <!-- Minimal Loading Splash Screen -->
     <div id="siteSplash" class="site-splash" aria-hidden="true">
-        <div class="site-splash-halo"></div>
         <div class="site-splash-content">
-            <div class="site-splash-logo-wrap">
-                <img src="icon.svg" alt="Solar Forecast Logo" class="w-16 h-16 rounded-2xl">
+            <div class="site-splash-logo">
+                <i class="fa-solid fa-sun"></i>
             </div>
-            <h2 class="text-2xl font-extrabold tracking-tight text-white mt-5">Solar Forecast</h2>
-            <p class="text-xs tracking-[0.2em] uppercase text-amber-300/90 mt-1 font-semibold">Bahawalpur</p>
-            <div class="site-splash-progress mt-6">
+            <h2 class="text-xl font-bold tracking-tight text-white mt-4">Solar Forecast</h2>
+            <p class="text-xs text-slate-400 mt-1">Bahawalpur</p>
+            <div class="site-splash-progress">
                 <div class="site-splash-progress-bar"></div>
             </div>
         </div>
     </div>
 
-    <!-- Clean Top Navigation -->
-    <header class="site-header sticky top-0 z-30">
-        <div
-            class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[60px] lg:min-h-[64px] flex items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 shrink-0">
-                <button type="button" id="mobileMenuOpenBtn"
-                    class="lg:hidden btn-secondary w-9 h-9 flex items-center justify-center rounded-lg"
-                    aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileSidebar">
-                    <i class="fa-solid fa-bars text-sm"></i>
-                </button>
-                <a href="#" id="brandLink"
-                    class="flex items-center gap-2.5 text-gray-900 font-semibold text-sm sm:text-base tracking-tight shrink-0">
-                    <span
-                        class="sun-brand-icon w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-sm">
+    <!-- Backdrop for Mobile Sidebar Drawer -->
+    <div id="sidebarBackdrop"
+        class="hidden fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[1px] lg:hidden" aria-hidden="true"></div>
+
+    <div class="app-shell">
+        <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+        <aside id="appSidebar" class="app-sidebar" aria-label="Primary navigation">
+            <!-- Brand Header -->
+            <div class="sidebar-brand h-[60px] px-4 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0">
+                <a href="#" id="brandLink" class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-8 h-8 rounded-lg bg-[#16A34A] text-white flex items-center justify-center shrink-0">
                         <i class="fa-solid fa-sun text-sm"></i>
                     </span>
-                    <span>Solar Forecast</span>
+                    <div class="sidebar-brand-text min-w-0">
+                        <p class="text-sm font-bold text-gray-900 leading-tight truncate">Solar Forecast</p>
+                        <p class="text-[11px] text-gray-500 leading-tight truncate">Bahawalpur</p>
+                    </div>
                 </a>
+                <button type="button" id="mobileSidebarCloseBtn"
+                    class="lg:hidden btn-ghost w-8 h-8 flex items-center justify-center"
+                    aria-label="Close navigation menu">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
             </div>
 
-            <nav class="hidden lg:flex items-center gap-1 bg-gray-100/80 p-1 rounded-xl border border-gray-200/70"
-                aria-label="Main navigation">
-                <button type="button" class="nav-tab active" data-view="dashboard">Dashboard</button>
-                <button type="button" id="navProfileTab" class="nav-tab hidden" data-view="profile">Profile</button>
-                <button type="button" id="navAdminTab" class="nav-tab hidden" data-view="admin">Admin</button>
-                <span class="h-4 w-px bg-gray-300 mx-1" aria-hidden="true"></span>
-                <button type="button" class="nav-tab" data-view="guide">Guide</button>
-                <button type="button" class="nav-tab" data-view="about">About</button>
-                <button type="button" class="nav-tab" data-view="contact">Contact</button>
-                <button type="button" class="nav-tab" data-view="privacy">Privacy</button>
+            <!-- Main Nav Links -->
+            <nav class="flex-1 overflow-y-auto custom-scrollbar p-2.5 space-y-0.5">
+                <p class="sidebar-section-title">Overview</p>
+                <button type="button" class="sidebar-item active" data-view="dashboard" title="Dashboard">
+                    <i class="fa-solid fa-gauge-high"></i>
+                    <span class="sidebar-label">Dashboard</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="history" title="Forecast History">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span class="sidebar-label">Forecast History</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="analytics" title="Analytics">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span class="sidebar-label">Analytics</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="alerts" title="Alerts">
+                    <i class="fa-regular fa-bell"></i>
+                    <span class="sidebar-label">Alerts</span>
+                </button>
+
+                <p class="sidebar-section-title">System</p>
+                <button type="button" id="navProfileTab" class="sidebar-item hidden" data-view="profile" title="My Solar System">
+                    <i class="fa-solid fa-solar-panel"></i>
+                    <span class="sidebar-label">My Solar System</span>
+                </button>
+                <button type="button" id="navAdminTab" class="sidebar-item hidden" data-view="admin" title="Admin Console">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <span class="sidebar-label">Admin Console</span>
+                </button>
+
+                <p class="sidebar-section-title">Resources</p>
+                <button type="button" class="sidebar-item" data-view="guide" title="App Guide">
+                    <i class="fa-solid fa-book-open"></i>
+                    <span class="sidebar-label">App Guide</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="about" title="About">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span class="sidebar-label">About</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="contact" title="Contact">
+                    <i class="fa-regular fa-envelope"></i>
+                    <span class="sidebar-label">Contact</span>
+                </button>
+                <button type="button" class="sidebar-item" data-view="privacy" title="Privacy Policy">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span class="sidebar-label">Privacy Policy</span>
+                </button>
             </nav>
 
-            <div class="flex items-center gap-2 shrink-0">
-
-
-                <button type="button" id="themeToggleBtn"
-                    class="btn-secondary w-9 h-9 lg:w-auto lg:px-2.5 lg:py-1.5 text-xs flex items-center justify-center gap-1.5"
-                    title="Switch Light/Dark Theme">
-                    <i id="themeToggleIcon" class="fa-solid fa-moon text-indigo-500"></i>
-                    <span class="hidden xl:inline" id="themeToggleLabel">Dark</span>
-                </button>
-
-                <button type="button" id="testNotificationBtn"
-                    class="hidden sm:flex btn-secondary px-2.5 py-1.5 text-xs items-center gap-1.5"
-                    title="Send a test solar notification">
-                    <i class="fa-regular fa-bell text-amber-600"></i>
-                    <span class="hidden xl:inline">Test Alert</span>
-                </button>
-
-                <div class="hidden lg:block">
-                    <div id="guestAuthActions">
-                        <div class="flex items-center gap-2">
-                            <button type="button" id="openLoginBtn" class="btn-secondary px-3 py-1.5 text-xs">Sign
-                                In</button>
-                            <button type="button" id="openRegisterBtn"
-                                class="btn-primary px-3 py-1.5 text-xs">Register</button>
-                        </div>
-                    </div>
-
-                    <div id="userAuthActions" class="hidden">
-                        <div class="flex items-center gap-2">
-                            <span id="navUsername"
-                                class="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md max-w-[130px] truncate"></span>
-                            <button type="button" id="logoutBtn" class="btn-secondary px-2.5 py-1.5 text-xs">Sign
-                                Out</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Mobile Sidebar Drawer -->
-    <div id="mobileSidebarBackdrop"
-        class="mobile-drawer-backdrop hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"></div>
-    <aside id="mobileSidebar"
-        class="mobile-drawer fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[85vw] flex flex-col lg:hidden"
-        aria-label="Mobile Navigation Drawer">
-        <div class="p-4 border-b border-gray-200 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
-                    <i class="fa-solid fa-sun text-sm"></i>
-                </span>
-                <div>
-                    <p class="text-sm font-bold text-gray-900 leading-tight">Solar Forecast</p>
-                    <p class="text-[11px] text-gray-500">Bahawalpur</p>
-                </div>
-            </div>
-            <button type="button" id="mobileMenuCloseBtn"
-                class="btn-secondary w-8 h-8 flex items-center justify-center rounded-lg" aria-label="Close menu">
-                <i class="fa-solid fa-xmark text-sm"></i>
-            </button>
-        </div>
-
-        <div class="flex-1 overflow-y-auto p-3 space-y-1">
-            <p class="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Workspace</p>
-            <button type="button" class="mobile-nav-item active" data-view="dashboard">
-                <i class="fa-solid fa-solar-panel w-4 text-center"></i>
-                <span>Dashboard</span>
-            </button>
-            <button type="button" id="mobileNavProfileTab" class="mobile-nav-item hidden" data-view="profile">
-                <i class="fa-solid fa-sliders w-4 text-center"></i>
-                <span>System Profile</span>
-            </button>
-            <button type="button" id="mobileNavAdminTab" class="mobile-nav-item hidden" data-view="admin">
-                <i class="fa-solid fa-shield-halved w-4 text-center"></i>
-                <span>Admin Console</span>
-            </button>
-
-            <p class="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Information</p>
-            <button type="button" class="mobile-nav-item" data-view="guide">
-                <i class="fa-solid fa-book-open w-4 text-center"></i>
-                <span>App Guide</span>
-            </button>
-            <button type="button" class="mobile-nav-item" data-view="about">
-                <i class="fa-solid fa-circle-info w-4 text-center"></i>
-                <span>About</span>
-            </button>
-            <button type="button" class="mobile-nav-item" data-view="contact">
-                <i class="fa-solid fa-envelope w-4 text-center"></i>
-                <span>Contact</span>
-            </button>
-            <button type="button" class="mobile-nav-item" data-view="privacy">
-                <i class="fa-solid fa-user-shield w-4 text-center"></i>
-                <span>Privacy Policy</span>
-            </button>
-
-            <p class="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">Quick Actions</p>
-            <button type="button" id="mobileTestNotificationBtn" class="mobile-nav-item">
-                <i class="fa-regular fa-bell w-4 text-center text-amber-600"></i>
-                <span>Test Notification</span>
-            </button>
-            <button type="button" id="mobileThemeToggleBtn" class="mobile-nav-item">
-                <i id="mobileThemeIcon" class="fa-solid fa-moon w-4 text-center text-indigo-500"></i>
-                <span id="mobileThemeLabel">Switch to Dark Mode</span>
-            </button>
-        </div>
-
-        <div class="p-3.5 border-t border-gray-200 space-y-2.5">
-            <div id="mobileGuestAuthActions">
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="mobileOpenLoginBtn" class="btn-secondary py-2 text-xs">Sign In</button>
-                    <button type="button" id="mobileOpenRegisterBtn" class="btn-primary py-2 text-xs">Register</button>
-                </div>
-            </div>
-            <div id="mobileUserAuthActions" class="hidden">
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-gray-100">
-                        <span class="text-[11px] text-gray-500">Signed in</span>
-                        <span id="mobileNavUsername"
-                            class="text-xs font-semibold text-gray-900 truncate max-w-[140px]"></span>
-                    </div>
-                    <button type="button" id="mobileLogoutBtn" class="btn-secondary w-full py-2 text-xs">Sign
-                        Out</button>
-                </div>
-            </div>
-        </div>
-    </aside>
-
-    <main class="flex-grow max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 w-full space-y-5 sm:space-y-6">
-
-        <!-- Site Announcement / Maintenance Banner -->
-        <div id="siteAnnouncementBar" class="hidden alert-banner info">
-            <i class="fa-solid fa-bullhorn mt-0.5"></i>
-            <span id="siteAnnouncementText"></span>
-        </div>
-        <div id="maintenanceBanner" class="hidden alert-banner warning">
-            <i class="fa-solid fa-wrench mt-0.5"></i>
-            <span>Website is currently in maintenance mode. Some features may be temporarily restricted.</span>
-        </div>
-
-        <!-- ==================== DASHBOARD VIEW ==================== -->
-        <section id="viewDashboard" class="space-y-6 animate-view">
-
-            <!-- Logged-in Day Tabs -->
-            <div id="loggedInDayBar" class="hidden flex-wrap items-center justify-between gap-2.5">
-                <div class="w-full max-w-full sm:max-w-[600px] flex items-center gap-1.5 bg-gray-200/70 p-1 rounded-xl">
-                    <button type="button" id="dayTabsScrollLeft"
-                        class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center rounded-lg"
-                        aria-label="Scroll days left" title="Previous days">
-                        <i class="fa-solid fa-chevron-left text-[11px]"></i>
-                    </button>
-                    <div class="flex-1 min-w-0 flex flex-nowrap overflow-x-auto no-scrollbar gap-1 scroll-smooth"
-                        id="dayTabsContainer">
-                        <!-- Populated dynamically: -7 days .. Today .. +3 days -->
-                    </div>
-                    <button type="button" id="dayTabsScrollRight"
-                        class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center rounded-lg"
-                        aria-label="Scroll days right" title="Next days">
-                        <i class="fa-solid fa-chevron-right text-[11px]"></i>
-                    </button>
-                </div>
-                <div class="text-xs text-gray-500 font-medium" id="loggedInSystemSummary"></div>
-            </div>
-
-            <!-- Smart Alerts (Shown when predictions are active) -->
-            <div id="alertsSection" class="hidden space-y-2.5"></div>
-
-            <!-- Live Weather Data Card -->
-            <div id="weatherCard" class="card card-sky p-4 sm:p-5">
-                <div class="flex flex-wrap items-center justify-between gap-4">
-                    <div class="flex items-center gap-3.5">
-                        <div id="weatherCardIcon"
-                            class="w-12 h-12 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-2xl shrink-0">
-                            🌤️
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-sm font-semibold text-gray-900">Bahawalpur Weather</h2>
-                                <span id="weatherCardDate"
-                                    class="text-[11px] font-medium px-2 py-0.5 rounded bg-white/80 text-gray-600 border border-sky-200/70">--</span>
-                            </div>
-                            <p id="weatherCardCondition" class="text-xs font-medium text-sky-900 mt-0.5">Loading weather
-                                data...</p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-4 w-full lg:w-auto">
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Max Temp</p>
-                            <p id="weatherCardTemp" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- °C
-                            </p>
-                        </div>
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Clouds</p>
-                            <p id="weatherCardClouds" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--%
-                            </p>
-                        </div>
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Rain</p>
-                            <p id="weatherCardPrecip" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- mm
-                            </p>
-                        </div>
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Peak GTI</p>
-                            <p id="weatherCardIrradiance" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--
-                                W/m²</p>
-                        </div>
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Wind</p>
-                            <p id="weatherCardWind" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- km/h
-                            </p>
-                        </div>
-                        <div class="bg-white/75 rounded-lg px-3 py-2 border border-sky-200/60">
-                            <p class="text-[10px] font-semibold text-gray-500 uppercase">Humidity</p>
-                            <p id="weatherCardHumidity" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--%
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Guest System Info Form (Shown ONLY when NOT logged in) -->
-            <div id="guestSystemCard" class="card card-sky p-6">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div class="flex items-center gap-3">
-                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-sliders"></i></span>
-                        <div>
-                            <h2 class="text-base font-semibold text-gray-900">Enter Your Solar System Details</h2>
-                            <p class="text-xs text-gray-600 mt-0.5">Provide your system size to generate a forecast, or
-                                create an account to save it.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <form id="guestPredictionForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
-                    <div>
-                        <label for="guestCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panels
-                            (kWp)</label>
-                        <input type="number" step="0.1" min="0.1" max="1000" id="guestCapacity" value="5.0" required
-                            class="input-field">
-                    </div>
-                    <div>
-                        <label for="guestInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter
-                            (kW)</label>
-                        <input type="number" step="0.1" min="0.1" max="1000" id="guestInverter" value="5.0" required
-                            class="input-field">
-                    </div>
-                    <div>
-                        <label for="guestConsumption" class="block text-xs font-medium text-gray-700 mb-1">Daily Usage
-                            (kWh)</label>
-                        <input type="number" step="0.1" min="0.1" max="10000" id="guestConsumption" value="12.0"
-                            required class="input-field">
-                    </div>
-                    <div>
-                        <button type="submit" id="guestPredictBtn"
-                            class="btn-primary w-full py-2.5 px-4 text-sm flex items-center justify-center gap-2">
-                            <span>Predict</span>
-                            <span id="guestBtnLoader" class="loader"></span>
+            <!-- Sidebar Footer / User Controls -->
+            <div class="p-3 border-t border-gray-200 space-y-2 shrink-0">
+                <div id="guestAuthActions">
+                    <div class="space-y-1.5">
+                        <button type="button" id="openLoginBtn" class="btn-secondary w-full py-2 text-xs">
+                            <span class="sidebar-label">Sign In</span>
+                            <i class="fa-solid fa-right-to-bracket lg:hidden"></i>
+                        </button>
+                        <button type="button" id="openRegisterBtn" class="btn-primary w-full py-2 text-xs">
+                            <span class="sidebar-label">Create Account</span>
+                            <i class="fa-solid fa-user-plus lg:hidden"></i>
                         </button>
                     </div>
-                </form>
-                <p id="guestErrorMsg" class="text-xs text-red-600 mt-3"></p>
-            </div>
-
-            <!-- Guest Waiting State (Before hitting Predict) -->
-            <div id="guestEmptyState" class="card card-amber p-10 sm:p-12 text-center">
-                <div
-                    class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-3">
-                    <i class="fa-solid fa-solar-panel text-lg"></i>
                 </div>
-                <p class="text-sm font-medium text-gray-800">Enter your system details above and click
-                    <strong>Predict</strong> to view the forecast.
-                </p>
-                <p class="text-xs text-gray-600 mt-1">Or sign in to view daily forecasts automatically across day tabs.
-                </p>
-            </div>
-
-            <!-- Forecast Loading State -->
-            <div id="loadingDashboardState" class="hidden card p-10 sm:p-12 text-center">
-                <div id="loadingDashboardContent" class="flex flex-col items-center justify-center gap-4">
-                    <div class="solar-loader-orbit" aria-hidden="true">
-                        <div class="solar-loader-ring"></div>
-                        <div class="solar-loader-core">
-                            <i class="fa-solid fa-sun text-amber-500 text-lg"></i>
-                        </div>
-                    </div>
-                    <div class="space-y-1">
-                        <p class="text-sm font-semibold text-gray-800">Generating Solar Forecast...</p>
-                        <p class="text-xs text-gray-500">Connecting to model &amp; live Bahawalpur weather</p>
-                    </div>
-                    <div class="w-48 h-1.5 rounded-full bg-gray-200 overflow-hidden">
-                        <div class="solar-loader-bar h-full rounded-full"></div>
-                    </div>
-                </div>
-                <p id="loadingDashboardError" class="hidden text-sm text-red-600 font-medium"></p>
-            </div>
-
-            <!-- Dashboard Results -->
-            <div id="dashboardResults" class="hidden space-y-6">
-
-                <!-- 3 Key Metrics -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 animate-stagger-1">
-                    <div class="card card-amber p-5">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="icon-badge bg-amber-100 text-amber-700"><i
-                                        class="fa-solid fa-sun"></i></span>
-                                <span class="text-xs font-semibold text-amber-900 uppercase tracking-wide">Predicted
-                                    Output</span>
+                <div id="userAuthActions" class="hidden">
+                    <div class="space-y-2">
+                        <div class="sidebar-footer-user flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-gray-100">
+                            <span id="sidebarUserAvatar"
+                                class="w-7 h-7 rounded-full bg-[#16A34A] text-white text-xs font-bold flex items-center justify-center shrink-0">U</span>
+                            <div class="sidebar-user-meta min-w-0 flex-1">
+                                <p id="navUsername" class="text-xs font-semibold text-gray-900 truncate">--</p>
+                                <p id="navUserRole" class="text-[10px] text-gray-500 capitalize">User</p>
                             </div>
-                            <span id="weatherBadge" class="text-xs font-medium text-amber-900/80">--</span>
                         </div>
-                        <div class="mt-3 flex items-baseline gap-1.5">
-                            <span id="resultTotalKwh" class="text-3xl font-bold text-gray-900 tabular-nums">--</span>
-                            <span class="text-sm font-semibold text-amber-800">kWh</span>
-                        </div>
-                        <p id="resultDateSubtitle" class="text-xs text-gray-600 mt-1.5">--</p>
+                        <button type="button" id="logoutBtn" class="btn-secondary w-full py-1.5 text-xs flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-arrow-right-from-bracket text-[11px]"></i>
+                            <span class="sidebar-label">Sign Out</span>
+                        </button>
                     </div>
+                </div>
+            </div>
+        </aside>
 
-                    <div class="card card-teal p-5">
-                        <div class="flex items-center gap-2">
-                            <span class="icon-badge bg-teal-100 text-teal-700"><i
-                                    class="fa-solid fa-plug-circle-bolt"></i></span>
-                            <span class="text-xs font-semibold text-teal-900 uppercase tracking-wide">Peak
-                                Heavy-Appliance Hours</span>
-                        </div>
-                        <div id="resultPeakWindow" class="mt-3 text-2xl font-bold text-teal-800 tabular-nums">--</div>
-                        <p id="resultPeakNote" class="text-xs text-gray-600 mt-1.5">--</p>
-                    </div>
-
-                    <div class="card card-sky p-5">
-                        <div class="flex items-center gap-2">
-                            <span class="icon-badge bg-sky-100 text-sky-700"><i
-                                    class="fa-solid fa-battery-three-quarters"></i></span>
-                            <span class="text-xs font-semibold text-sky-900 uppercase tracking-wide">Daily Usage
-                                Balance</span>
-                        </div>
-                        <div id="resultCoveragePct" class="mt-3 text-2xl font-bold text-sky-900 tabular-nums">--</div>
-                        <p id="resultCoverageNote" class="text-xs text-gray-600 mt-1.5">--</p>
+        <!-- ==================== MAIN CONTENT AREA ==================== -->
+        <div class="app-main">
+            <!-- Compact Application Header -->
+            <header class="site-header px-3 sm:px-6 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" id="mobileMenuOpenBtn"
+                        class="lg:hidden btn-secondary w-9 h-9 flex items-center justify-center shrink-0"
+                        aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+                        <i class="fa-solid fa-bars text-sm"></i>
+                    </button>
+                    <button type="button" id="desktopSidebarToggleBtn"
+                        class="hidden lg:flex btn-ghost w-8 h-8 items-center justify-center shrink-0"
+                        aria-label="Toggle sidebar" title="Collapse or expand sidebar">
+                        <i class="fa-solid fa-bars-staggered text-sm"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <h1 id="headerPageTitle" class="text-sm sm:text-base font-semibold text-gray-900 truncate">Dashboard</h1>
                     </div>
                 </div>
 
-                <!-- Chart & Hourly Table -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-stagger-2">
-                    <div class="lg:col-span-7 card p-5 flex flex-col">
-                        <div class="flex items-center justify-between mb-4">
-                            <div class="flex items-center gap-2.5">
-                                <span class="icon-badge bg-amber-100 text-amber-700"><i
-                                        class="fa-solid fa-chart-area"></i></span>
-                                <div>
-                                    <h3 class="text-sm font-semibold text-gray-900">Hourly Generation</h3>
-                                    <p class="text-xs text-gray-500">Estimated kWh per hour (PKT)</p>
-                                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="hidden md:inline-flex items-center gap-1.5 text-xs text-gray-500 px-2.5 py-1 rounded-full bg-gray-100">
+                        <i class="fa-solid fa-location-dot text-[#16A34A] text-[11px]"></i>
+                        <span>Bahawalpur</span>
+                        <span class="text-gray-400">&middot;</span>
+                        <span id="current_time_display" class="tabular-nums">--:--</span>
+                    </span>
+
+                    <button type="button" id="testNotificationBtn"
+                        class="btn-secondary w-9 h-9 sm:w-auto sm:px-2.5 sm:h-9 text-xs flex items-center justify-center gap-1.5"
+                        title="Send a test solar notification" aria-label="Test notification">
+                        <i class="fa-regular fa-bell text-sm"></i>
+                        <span class="hidden xl:inline">Test Alert</span>
+                    </button>
+
+                    <button type="button" id="themeToggleBtn"
+                        class="btn-secondary w-9 h-9 flex items-center justify-center text-xs"
+                        title="Switch light/dark theme" aria-label="Switch theme">
+                        <i id="themeToggleIcon" class="fa-solid fa-moon text-sm"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Page Body -->
+            <main class="flex-1 max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+
+                <!-- Site Announcement / Maintenance Banners -->
+                <div id="siteAnnouncementBar" class="hidden alert-banner info">
+                    <i class="fa-solid fa-bullhorn mt-0.5 shrink-0"></i>
+                    <span id="siteAnnouncementText"></span>
+                </div>
+                <div id="maintenanceBanner" class="hidden alert-banner warning">
+                    <i class="fa-solid fa-wrench mt-0.5 shrink-0"></i>
+                    <span>Service is currently in maintenance mode. Some features may be temporarily restricted.</span>
+                </div>
+
+                <!-- ==================== 1. DASHBOARD VIEW ==================== -->
+                <section id="viewDashboard" class="space-y-5 animate-view">
+
+                    <!-- Section A: Welcome Area -->
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                            <h2 id="dashboardGreeting" class="text-2xl font-bold tracking-tight text-gray-900">Good day</h2>
+                            <p id="dashboardSubtitle" class="text-sm text-gray-500 mt-0.5">Here is your solar energy forecast for Bahawalpur.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                            <span id="forecastStatusBadge" class="status-badge active">
+                                <i class="fa-solid fa-circle text-[7px]"></i> Live Forecast
+                            </span>
+                            <span class="text-gray-500">Updated: <span id="lastUpdatedLabel" class="font-medium text-gray-700 tabular-nums">--</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Day Selector Bar (History + Today + Future) -->
+                    <div id="loggedInDayBar" class="flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="w-full sm:w-auto max-w-full sm:max-w-[660px] flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+                            <button type="button" id="dayTabsScrollLeft"
+                                class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center"
+                                aria-label="Scroll days left" title="Previous days">
+                                <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                            </button>
+                            <div id="dayTabsContainer"
+                                class="flex-1 min-w-0 flex flex-nowrap overflow-x-auto no-scrollbar gap-1 scroll-smooth">
                             </div>
-                            <button type="button" id="exportExcelBtn" class="btn-secondary px-3 py-1.5 text-xs">
-                                <i class="fa-solid fa-download mr-1"></i> Export Excel
+                            <button type="button" id="dayTabsScrollRight"
+                                class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center"
+                                aria-label="Scroll days right" title="Next days">
+                                <i class="fa-solid fa-chevron-right text-[11px]"></i>
                             </button>
                         </div>
-                        <div
-                            class="flex-grow h-[230px] sm:h-[270px] lg:h-[300px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
-                            <canvas id="hourlyYieldChart"></canvas>
+                        <p id="loggedInSystemSummary" class="text-xs text-gray-500 font-medium"></p>
+                    </div>
+
+                    <!-- Guest System Configuration Card (Shown only when signed out) -->
+                    <div id="guestSystemCard" class="card p-5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div class="flex items-center gap-2.5">
+                                <span class="icon-badge badge-green"><i class="fa-solid fa-sliders"></i></span>
+                                <div>
+                                    <h3 class="text-sm font-semibold text-gray-900">Configure Your Solar System</h3>
+                                    <p class="text-xs text-gray-500">Enter your specs to forecast today, tomorrow, or view the past 7 days.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <form id="guestPredictionForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                            <div>
+                                <label for="guestCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panel Capacity (kWp)</label>
+                                <input type="number" step="0.1" min="0.1" max="1000" id="guestCapacity" value="5.0" required class="input-field">
+                            </div>
+                            <div>
+                                <label for="guestInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter Rating (kW)</label>
+                                <input type="number" step="0.1" min="0.1" max="1000" id="guestInverter" value="5.0" required class="input-field">
+                            </div>
+                            <div>
+                                <label for="guestConsumption" class="block text-xs font-medium text-gray-700 mb-1">Daily Consumption (kWh)</label>
+                                <input type="number" step="0.1" min="0.1" max="10000" id="guestConsumption" value="12.0" required class="input-field">
+                            </div>
+                            <div>
+                                <button type="submit" id="guestPredictBtn"
+                                    class="btn-primary w-full py-2.5 px-4 text-sm flex items-center justify-center gap-2">
+                                    <span>Run Forecast</span>
+                                    <span id="guestBtnLoader" class="loader"></span>
+                                </button>
+                            </div>
+                        </form>
+                        <p id="guestErrorMsg" class="text-xs text-red-600 mt-2.5"></p>
+                    </div>
+
+                    <!-- Section B: Weather Overview -->
+                    <div id="weatherCard" class="card p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <div id="weatherCardIcon"
+                                    class="w-11 h-11 rounded-xl badge-blue flex items-center justify-center text-xl shrink-0">
+                                    🌤️
+                                </div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-sm font-semibold text-gray-900">Weather Overview</h3>
+                                        <span id="weatherCardDate" class="status-badge low tabular-nums">--</span>
+                                    </div>
+                                    <p id="weatherCardCondition" class="text-xs text-gray-500 mt-0.5">Loading Open-Meteo weather data...</p>
+                                </div>
+                            </div>
+                            <span class="text-[11px] text-gray-500">Source: <span class="font-medium text-gray-700">Open-Meteo</span></span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Max Temp</p>
+                                <p id="weatherCardTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Min Temp</p>
+                                <p id="weatherCardMinTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Cloud Cover</p>
+                                <p id="weatherCardClouds" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Humidity</p>
+                                <p id="weatherCardHumidity" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Wind Speed</p>
+                                <p id="weatherCardWind" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- km/h</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Precipitation</p>
+                                <p id="weatherCardPrecip" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
+                            </div>
+                            <div class="sub-tile p-3">
+                                <p class="text-[11px] text-gray-500">Peak GTI</p>
+                                <p id="weatherCardIrradiance" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
+                            </div>
+                        </div>
+
+                        <p id="weatherImpactSummary" class="text-xs text-gray-600 flex items-start gap-2 pt-0.5">
+                            <i class="fa-solid fa-circle-info text-[#3B82F6] mt-0.5 shrink-0"></i>
+                            <span>Fetching meteorological conditions to assess solar generation impact.</span>
+                        </p>
+                    </div>
+
+                    <!-- Guest Waiting State -->
+                    <div id="guestEmptyState" class="card p-10 text-center">
+                        <div class="w-11 h-11 rounded-xl badge-green flex items-center justify-center mx-auto mb-3">
+                            <i class="fa-solid fa-solar-panel text-lg"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-gray-900">Ready to generate your solar forecast</p>
+                        <p class="text-xs text-gray-500 mt-1 max-w-md mx-auto">Enter your solar array capacity above and click <strong>Run Forecast</strong>, or select any day tab above to browse predictions.</p>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="loadingDashboardState" class="hidden card p-10 text-center">
+                        <div id="loadingDashboardContent" class="flex flex-col items-center justify-center gap-3.5">
+                            <div class="solar-loader-orbit" aria-hidden="true">
+                                <div class="solar-loader-ring"></div>
+                                <div class="solar-loader-core">
+                                    <i class="fa-solid fa-sun text-base"></i>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-gray-900">Running Solar Forecast...</p>
+                                <p class="text-xs text-gray-500 mt-0.5">Fetching weather data and computing hourly energy output</p>
+                            </div>
+                        </div>
+                        <div id="loadingDashboardErrorWrap" class="hidden flex-col items-center gap-3">
+                            <p id="loadingDashboardError" class="text-sm text-red-600 font-medium"></p>
+                            <button type="button" id="retryForecastBtn" class="btn-secondary px-4 py-1.5 text-xs">
+                                <i class="fa-solid fa-rotate-right mr-1"></i> Retry
+                            </button>
                         </div>
                     </div>
 
-                    <div class="lg:col-span-5 card p-5 flex flex-col">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="flex items-center gap-2">
-                                <span class="icon-badge bg-slate-200 text-slate-700"><i
-                                        class="fa-regular fa-clock"></i></span>
-                                <h3 class="text-sm font-semibold text-gray-900">Hour-by-Hour Breakdown</h3>
+                    <!-- ==================== DASHBOARD RESULTS ==================== -->
+                    <div id="dashboardResults" class="hidden space-y-5">
+
+                        <!-- Section C: Main Prediction Hero Card -->
+                        <div class="hero-card p-5 sm:p-6">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div class="space-y-1.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Expected Daily Generation</span>
+                                        <span id="weatherBadge" class="status-badge active">--</span>
+                                    </div>
+                                    <div class="flex items-baseline gap-2">
+                                        <span id="resultTotalKwh" class="text-4xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
+                                        <span class="text-lg font-semibold text-[#16A34A]">kWh</span>
+                                    </div>
+                                    <p id="resultSummaryLine" class="text-sm text-gray-600">--</p>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-3 sm:gap-4 w-full sm:w-auto">
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Peak Time</p>
+                                        <p id="heroPeakHour" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--</p>
+                                    </div>
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Max Power</p>
+                                        <p id="heroMaxPower" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kW</p>
+                                    </div>
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Capacity</p>
+                                        <p id="heroCapacity" class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kWp</p>
+                                    </div>
+                                </div>
                             </div>
-                            <span id="weatherSummaryShort" class="text-xs text-gray-500">--</span>
                         </div>
-                        <div
-                            class="overflow-y-auto max-h-[300px] custom-scrollbar border border-gray-200 rounded-lg bg-white">
+
+                        <!-- Section D: 4 Compact KPI Cards -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <div class="card p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-gray-500">Expected Generation</span>
+                                    <span class="icon-badge badge-green w-8 h-8 text-xs"><i class="fa-solid fa-sun"></i></span>
+                                </div>
+                                <p id="kpiGeneration" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh</p>
+                                <p id="kpiGenerationNote" class="text-xs text-gray-500 mt-1">--</p>
+                            </div>
+
+                            <div class="card p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-gray-500">Daily Consumption</span>
+                                    <span class="icon-badge badge-blue w-8 h-8 text-xs"><i class="fa-solid fa-house-chimney"></i></span>
+                                </div>
+                                <p id="kpiConsumption" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh</p>
+                                <p id="kpiConsumptionNote" class="text-xs text-gray-500 mt-1">Configured household load</p>
+                            </div>
+
+                            <div class="card p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-gray-500">Surplus / Deficit</span>
+                                    <span id="kpiBalanceIcon" class="icon-badge badge-green w-8 h-8 text-xs"><i class="fa-solid fa-scale-balanced"></i></span>
+                                </div>
+                                <p id="kpiBalance" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh</p>
+                                <p id="kpiBalanceNote" class="text-xs text-gray-500 mt-1">--</p>
+                            </div>
+
+                            <div class="card p-4">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-gray-500">Peak Power Window</span>
+                                    <span class="icon-badge badge-amber w-8 h-8 text-xs"><i class="fa-solid fa-bolt"></i></span>
+                                </div>
+                                <p id="resultPeakWindow" class="text-xl font-bold text-gray-900 mt-2 tabular-nums">--</p>
+                                <p id="resultPeakNote" class="text-xs text-gray-500 mt-1">--</p>
+                            </div>
+                        </div>
+
+                        <!-- Section E: Hourly Generation Chart + Table -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <div class="lg:col-span-7 card p-5 flex flex-col">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                    <div>
+                                        <h3 class="text-sm font-semibold text-gray-900">Hourly Generation</h3>
+                                        <p id="hourlyChartSubtitle" class="text-xs text-gray-500">Predicted energy per hour (kWh, PKT)</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <div class="inline-flex bg-gray-100 p-0.5 rounded-lg border border-gray-200" role="group" aria-label="Chart unit toggle">
+                                            <button type="button" id="unitToggleKwh" class="seg-btn active">kWh</button>
+                                            <button type="button" id="unitToggleKw" class="seg-btn">kW</button>
+                                        </div>
+                                        <button type="button" id="exportExcelBtn" class="btn-secondary px-2.5 py-1.5 text-xs">
+                                            <i class="fa-solid fa-download mr-1"></i> Export
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex-1 min-h-[260px] h-[270px]">
+                                    <canvas id="hourlyYieldChart"></canvas>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-5 card p-5 flex flex-col">
+                                <div class="flex items-center justify-between mb-3">
+                                    <div>
+                                        <h3 class="text-sm font-semibold text-gray-900">Hourly Breakdown</h3>
+                                        <p class="text-xs text-gray-500">Irradiance and predicted output</p>
+                                    </div>
+                                    <span id="weatherSummaryShort" class="text-xs text-gray-500">--</span>
+                                </div>
+                                <div class="overflow-y-auto max-h-[285px] custom-scrollbar border border-gray-200 rounded-lg">
+                                    <table class="w-full text-left text-xs">
+                                        <thead class="bg-gray-50 text-gray-600 sticky top-0 border-b border-gray-200">
+                                            <tr>
+                                                <th class="py-2 px-2.5 font-medium">Time</th>
+                                                <th class="py-2 px-2.5 font-medium">GTI</th>
+                                                <th class="py-2 px-2.5 font-medium">Energy</th>
+                                                <th class="py-2 px-2.5 font-medium text-right">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="hourlyTableBody" class="divide-y divide-gray-100"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section F & G: Generation vs Consumption + Solar Insights -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <div class="lg:col-span-6 card p-5 flex flex-col">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <div>
+                                        <h3 class="text-sm font-semibold text-gray-900">Generation vs. Consumption</h3>
+                                        <p class="text-xs text-gray-500">Daily total comparison (hourly consumption not recorded)</p>
+                                    </div>
+                                    <span id="guidanceStatusBadge" class="status-badge active">--</span>
+                                </div>
+                                <div class="h-[210px]">
+                                    <canvas id="genVsConsChart"></canvas>
+                                </div>
+                                <p id="surplusExplanation" class="text-xs text-gray-500 mt-3 pt-3 border-t border-gray-100">--</p>
+                            </div>
+
+                            <div class="lg:col-span-6 card p-5 flex flex-col space-y-3">
+                                <div>
+                                    <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
+                                    <p class="text-xs text-gray-500">Observations computed from current forecast &amp; system data</p>
+                                </div>
+                                <div id="solarInsightsList" class="space-y-2.5 flex-1"></div>
+                            </div>
+                        </div>
+
+                        <!-- Section H: Appliance Scheduling Recommendations -->
+                        <div class="card p-5 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-sm font-semibold text-gray-900">Appliance Scheduling Recommendations</h3>
+                                    <p class="text-xs text-gray-500">Suggested operating windows based on predicted solar generation and inverter rating. Not a guarantee of 100% solar operation.</p>
+                                </div>
+                                <span id="guidancePeakWindow" class="status-badge peak tabular-nums">--</span>
+                            </div>
+
+                            <div id="applianceScheduleGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 2. FORECAST HISTORY VIEW ==================== -->
+                <section id="viewHistory" class="hidden space-y-5 animate-view">
+                    <div class="card p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 id="historyHeading" class="text-lg font-semibold text-gray-900">Forecast History</h2>
+                                <p id="historySubheading" class="text-xs text-gray-500 mt-0.5">Historical daily forecasts. Actual measured generation is shown only when recorded.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="search" id="historySearchInput" placeholder="Filter by date..."
+                                    class="input-field py-1.5 px-3 text-xs w-44">
+                                <button type="button" id="historyExportBtn" class="btn-secondary px-3 py-1.5 text-xs">
+                                    <i class="fa-solid fa-download mr-1"></i> Export Excel
+                                </button>
+                                <span id="daysSinceBadge" class="hidden status-badge info"></span>
+                            </div>
+                        </div>
+
+                        <div id="historyLoading" class="py-10 text-center text-xs text-gray-500">Loading forecast history...</div>
+
+                        <div id="historyEmpty" class="hidden py-10 text-center">
+                            <p class="text-sm font-medium text-gray-900">No historical forecasts found</p>
+                            <p class="text-xs text-gray-500 mt-1">Run a forecast or sign in to begin tracking daily solar output.</p>
+                        </div>
+
+                        <div id="historyTableContainer" class="hidden overflow-x-auto border border-gray-200 rounded-lg">
                             <table class="w-full text-left text-xs">
-                                <thead class="bg-gray-50 text-gray-600 sticky top-0 border-b border-gray-200">
+                                <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
                                     <tr>
-                                        <th class="py-2 px-2.5 font-medium">Time</th>
-                                        <th class="py-2 px-2.5 font-medium">Irradiance</th>
-                                        <th class="py-2 px-2.5 font-medium">Energy</th>
-                                        <th class="py-2 px-2.5 font-medium text-right">Status</th>
+                                        <th class="py-2.5 px-3 font-medium">Date</th>
+                                        <th class="py-2.5 px-3 font-medium">System</th>
+                                        <th class="py-2.5 px-3 font-medium">Predicted (kWh)</th>
+                                        <th class="py-2.5 px-3 font-medium">Actual (kWh)</th>
+                                        <th class="py-2.5 px-3 font-medium">Peak Window</th>
+                                        <th class="py-2.5 px-3 font-medium text-right">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody id="hourlyTableBody" class="divide-y divide-gray-100"></tbody>
+                                <tbody id="historyTableBody" class="divide-y divide-gray-100"></tbody>
                             </table>
                         </div>
                     </div>
-                </div>
+                </section>
 
-                <!-- Daily Usage Guidance -->
-                <div class="card card-emerald p-5 sm:p-6 animate-stagger-3 space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5">
-                            <span class="icon-badge bg-emerald-100 text-emerald-700"><i
-                                    class="fa-solid fa-lightbulb"></i></span>
-                            <h3 class="text-sm font-semibold text-gray-900">Daily Usage Guidance</h3>
+                <!-- ==================== 3. ANALYTICS VIEW ==================== -->
+                <section id="viewAnalytics" class="hidden space-y-5 animate-view">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Model MAE</p>
+                            <p class="text-2xl font-bold text-gray-900 mt-1 tabular-nums">0.0033 <span class="text-sm font-medium text-gray-500">kWh</span></p>
+                            <p class="text-xs text-gray-500 mt-1">Test set (10,522 hourly rows)</p>
                         </div>
-                        <span id="guidanceStatusBadge" class="status-badge active">--</span>
-                    </div>
-
-                    <!-- Solar Coverage Progress Bar -->
-                    <div class="space-y-1.5 bg-white/75 rounded-lg p-3 border border-emerald-200/70">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="text-gray-600 font-medium">Solar Coverage of Daily Usage</span>
-                            <span id="guidanceCoverageLabel" class="font-semibold text-gray-900 tabular-nums">--</span>
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Model RMSE</p>
+                            <p class="text-2xl font-bold text-gray-900 mt-1 tabular-nums">0.0062 <span class="text-sm font-medium text-gray-500">kWh</span></p>
+                            <p class="text-xs text-gray-500 mt-1">XGBoost Regressor (2020–2025)</p>
                         </div>
-                        <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                            <div id="guidanceProgressBar"
-                                class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%">
-                            </div>
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Model R² Score</p>
+                            <p class="text-2xl font-bold text-[#16A34A] mt-1 tabular-nums">0.99997</p>
+                            <p class="text-xs text-gray-500 mt-1">Target: physics-simulated output</p>
                         </div>
                     </div>
 
-                    <!-- Structured Action Tiles -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
-                            <div class="flex items-center gap-2 text-xs font-semibold text-amber-800">
-                                <i class="fa-solid fa-plug-circle-bolt"></i>
-                                <span>Best Heavy-Load Hours</span>
-                            </div>
-                            <p id="guidancePeakWindow" class="text-base font-bold text-gray-900 mt-1 tabular-nums">--
-                            </p>
-                            <p class="text-[11px] text-gray-600 mt-0.5">AC, water pump, washer, iron</p>
-                        </div>
-
-                        <div class="rounded-lg border border-sky-200 bg-sky-50 p-3.5">
-                            <div class="flex items-center gap-2 text-xs font-semibold text-sky-800">
-                                <i class="fa-solid fa-scale-balanced"></i>
-                                <span>Daily Net Balance</span>
-                            </div>
-                            <p id="guidanceNetBalance" class="text-base font-bold text-gray-900 mt-1 tabular-nums">--
-                            </p>
-                            <p id="guidanceNetNote" class="text-[11px] text-gray-600 mt-0.5">--</p>
-                        </div>
-
-                        <div class="rounded-lg border border-teal-200 bg-teal-50 p-3.5">
-                            <div class="flex items-center gap-2 text-xs font-semibold text-teal-800">
-                                <i class="fa-solid fa-clock-rotate-left"></i>
-                                <span>Schedule Tip</span>
-                            </div>
-                            <p id="guidanceTipTitle" class="text-sm font-bold text-gray-900 mt-1">--</p>
-                            <p id="guidanceTipDetail" class="text-[11px] text-gray-600 mt-0.5">--</p>
-                        </div>
+                    <div class="alert-banner info">
+                        <i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i>
+                        <span><strong>Scientific Disclosure:</strong> Model evaluation metrics (MAE, RMSE, R²) measure agreement against the <strong>physics-simulated target</strong> (`estimated_energy_kwh`) on an 80/20 split of the 2020–2025 Bahawalpur dataset (52,608 hourly rows). They are not independently verified against metered utility-inverter generation.</span>
                     </div>
-                </div>
-            </div>
-        </section>
 
-        <!-- ==================== HISTORY VIEW ==================== -->
-        <section id="viewHistory" class="hidden space-y-5 animate-view">
-            <div class="card card-indigo p-6">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <div class="flex items-center gap-3">
-                        <span class="icon-badge bg-indigo-100 text-indigo-700"><i
-                                class="fa-solid fa-clock-rotate-left"></i></span>
+                    <div class="card p-5 space-y-3">
                         <div>
-                            <h2 id="historyHeading" class="text-base font-semibold text-gray-900">Solar History</h2>
-                            <p id="historySubheading" class="text-xs text-gray-600 mt-0.5">--</p>
+                            <h3 class="text-sm font-semibold text-gray-900">Daily Forecast Trend</h3>
+                            <p class="text-xs text-gray-500">Predicted daily energy (kWh) across available forecast days</p>
+                        </div>
+                        <div id="analyticsLoading" class="py-8 text-center text-xs text-gray-500">Loading analytics...</div>
+                        <div class="h-[260px]">
+                            <canvas id="analyticsTrendChart"></canvas>
                         </div>
                     </div>
-                    <div id="daysSinceBadge"
-                        class="hidden text-xs font-semibold text-indigo-900 bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200">
-                    </div>
-                </div>
+                </section>
 
-                <div id="historyLoading" class="py-10 text-center text-xs text-gray-500">Loading history...</div>
-
-                <div id="historyTableContainer"
-                    class="hidden overflow-x-auto border border-gray-200 rounded-lg bg-white">
-                    <table class="w-full text-left text-xs">
-                        <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
-                            <tr>
-                                <th class="py-2.5 px-3 font-medium">Date</th>
-                                <th class="py-2.5 px-3 font-medium">Day</th>
-                                <th class="py-2.5 px-3 font-medium">System</th>
-                                <th class="py-2.5 px-3 font-medium">Estimated Output</th>
-                                <th class="py-2.5 px-3 font-medium">Peak Hours</th>
-                                <th class="py-2.5 px-3 font-medium text-right">Details</th>
-                            </tr>
-                        </thead>
-                        <tbody id="historyTableBody" class="divide-y divide-gray-100"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== PROFILE VIEW (LOGGED IN) ==================== -->
-        <section id="viewProfile" class="hidden animate-view">
-            <div class="max-w-xl mx-auto card card-teal p-6 space-y-5">
-                <div class="flex items-center gap-3 border-b border-teal-200/80 pb-4">
-                    <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-user-gear"></i></span>
-                    <div>
-                        <h2 class="text-base font-semibold text-gray-900">System &amp; Alert Settings</h2>
-                        <p id="profileMetaInfo" class="text-xs text-gray-600 mt-0.5">--</p>
-                    </div>
-                </div>
-
-                <form id="profileForm" class="space-y-4">
-                    <div>
-                        <label for="profSystemName" class="block text-xs font-medium text-gray-700 mb-1">System
-                            Name</label>
-                        <input type="text" id="profSystemName" required maxlength="60" class="input-field">
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="profCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panel
-                                Capacity (kWp)</label>
-                            <input type="number" step="0.1" min="0.1" max="1000" id="profCapacity" required
-                                class="input-field">
-                        </div>
-                        <div>
-                            <label for="profInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter
-                                Capacity (kW)</label>
-                            <input type="number" step="0.1" min="0.1" max="1000" id="profInverter" required
-                                class="input-field">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="profConsumption" class="block text-xs font-medium text-gray-700 mb-1">Average Daily
-                            Usage (kWh/day)</label>
-                        <input type="number" step="0.1" min="0.1" max="10000" id="profConsumption" required
-                            class="input-field">
-                    </div>
-
-                    <div class="flex items-start justify-between gap-4 pt-2 border-t border-gray-100">
-                        <div>
-                            <label for="profAlertsEnabled" class="text-sm font-medium text-gray-900">Production Drop
-                                &amp; Peak Hour Alerts</label>
-                            <p class="text-xs text-gray-500">Notify me when major drops are expected and highlight
-                                heavy-appliance hours.</p>
-                        </div>
-                        <input type="checkbox" id="profAlertsEnabled"
-                            class="mt-1 h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500">
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-between gap-3">
-                        <button type="submit" id="saveProfileBtn" class="btn-primary px-4 py-2 text-sm">Save
-                            Changes</button>
-                        <span id="profileStatusMsg" class="text-xs font-medium text-emerald-700"></span>
-                    </div>
-                </form>
-            </div>
-        </section>
-        <!-- ==================== ADMIN VIEW (ADMIN ONLY) ==================== -->
-        <section id="viewAdmin" class="hidden space-y-6 animate-view">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="card card-indigo p-5">
-                    <div class="flex items-center gap-2">
-                        <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-users"></i></span>
-                        <span class="text-xs font-semibold text-indigo-900 uppercase tracking-wide">Users</span>
-                    </div>
-                    <div id="adminStatUsers" class="mt-2.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
-                </div>
-                <div class="card card-emerald p-5">
-                    <div class="flex items-center gap-2">
-                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i
-                                class="fa-solid fa-user-check"></i></span>
-                        <span class="text-xs font-semibold text-emerald-900 uppercase tracking-wide">Active</span>
-                    </div>
-                    <div id="adminStatActive" class="mt-2.5 text-2xl font-bold text-emerald-800 tabular-nums">--</div>
-                </div>
-                <div class="card card-amber p-5">
-                    <div class="flex items-center gap-2">
-                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-database"></i></span>
-                        <span class="text-xs font-semibold text-amber-900 uppercase tracking-wide">Predictions</span>
-                    </div>
-                    <div id="adminStatPreds" class="mt-2.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
-                </div>
-                <div class="card card-sky p-5">
-                    <div class="flex items-center gap-2">
-                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-eye"></i></span>
-                        <span class="text-xs font-semibold text-sky-900 uppercase tracking-wide">Page Views</span>
-                    </div>
-                    <div id="adminStatViews" class="mt-2.5 text-2xl font-bold text-sky-900 tabular-nums">--</div>
-                </div>
-            </div>
-
-            <!-- Admin Analytics Graphs -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-6 card p-5 flex flex-col">
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-2.5">
-                            <span class="icon-badge bg-sky-100 text-sky-700"><i
-                                    class="fa-solid fa-chart-line"></i></span>
+                <!-- ==================== 4. ALERTS VIEW ==================== -->
+                <section id="viewAlerts" class="hidden space-y-5 animate-view max-w-3xl">
+                    <div class="card p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h3 class="text-sm font-semibold text-gray-900">Page Views &amp; Forecast Runs</h3>
-                                <p class="text-xs text-gray-500">Last 14 days activity</p>
+                                <h2 class="text-lg font-semibold text-gray-900">Forecast Alerts &amp; Notifications</h2>
+                                <p class="text-xs text-gray-500 mt-0.5">Smart alerts for expected low solar generation and peak appliance windows.</p>
                             </div>
+                            <button type="button" id="alertsPageTestBtn" class="btn-primary px-3 py-1.5 text-xs">
+                                <i class="fa-regular fa-bell mr-1"></i> Send Test Alert
+                            </button>
+                        </div>
+
+                        <div id="alertsPageStatus" class="sub-tile p-3.5 text-xs text-gray-600 flex items-center justify-between gap-3">
+                            <span>Browser notification permission status</span>
+                            <span id="notifPermissionBadge" class="status-badge low">Checking...</span>
+                        </div>
+
+                        <div id="alertsSection" class="space-y-2.5">
+                            <p class="text-xs text-gray-500 py-4 text-center">No active alerts yet. Run a forecast or sign in to evaluate upcoming days.</p>
                         </div>
                     </div>
-                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
-                        <canvas id="adminTrafficChart"></canvas>
-                    </div>
-                </div>
+                </section>
 
-                <div class="lg:col-span-3 card p-5 flex flex-col">
-                    <div class="flex items-center gap-2.5 mb-3">
-                        <span class="icon-badge bg-amber-100 text-amber-700"><i
-                                class="fa-solid fa-solar-panel"></i></span>
-                        <div>
-                            <h3 class="text-sm font-semibold text-gray-900">System Sizes</h3>
-                            <p class="text-xs text-gray-500">Panel capacity tiers</p>
+                <!-- ==================== 5. MY SOLAR SYSTEM VIEW ==================== -->
+                <section id="viewProfile" class="hidden animate-view max-w-2xl">
+                    <div class="card p-6 space-y-5">
+                        <div class="border-b border-gray-200 pb-4">
+                            <h2 class="text-lg font-semibold text-gray-900">My Solar System</h2>
+                            <p id="profileMetaInfo" class="text-xs text-gray-500 mt-0.5">--</p>
                         </div>
-                    </div>
-                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
-                        <canvas id="adminCapacityChart"></canvas>
-                    </div>
-                </div>
 
-                <div class="lg:col-span-3 card p-5 flex flex-col">
-                    <div class="flex items-center gap-2.5 mb-3">
-                        <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-bell"></i></span>
-                        <div>
-                            <h3 class="text-sm font-semibold text-gray-900">Users &amp; Alerts</h3>
-                            <p class="text-xs text-gray-500">Account breakdown</p>
-                        </div>
-                    </div>
-                    <div class="h-[220px] bg-white/80 rounded-lg p-2 border border-gray-200/70">
-                        <canvas id="adminUsersChart"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <!-- Website Management -->
-                <div class="lg:col-span-5 card card-sky p-6 space-y-4">
-                    <div class="flex items-center gap-2.5 border-b border-sky-200/80 pb-3">
-                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-gear"></i></span>
-                        <h2 class="text-base font-semibold text-gray-900">Website Management</h2>
-                    </div>
-                    <form id="adminSettingsForm" class="space-y-4">
-                        <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
-                            <span>Maintenance Mode</span>
-                            <input type="checkbox" id="adminMaintenanceMode"
-                                class="h-4 w-4 rounded border-gray-300 text-amber-600">
-                        </label>
-                        <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
-                            <span>Allow New Registrations</span>
-                            <input type="checkbox" id="adminRegistrationEnabled"
-                                class="h-4 w-4 rounded border-gray-300 text-amber-600">
-                        </label>
-                        <div>
-                            <label for="adminDropThreshold" class="block text-xs font-medium text-gray-700 mb-1">Drop
-                                Alert Threshold (%)</label>
-                            <input type="number" min="5" max="90" id="adminDropThreshold" class="input-field" required>
-                        </div>
-                        <div>
-                            <label for="adminAnnouncement" class="block text-xs font-medium text-gray-700 mb-1">Site
-                                Announcement</label>
-                            <input type="text" maxlength="250" id="adminAnnouncement" class="input-field"
-                                placeholder="Optional banner message...">
-                        </div>
-                        <div class="flex items-center justify-between gap-3 pt-1">
-                            <button type="submit" class="btn-primary px-4 py-2 text-xs">Save Settings</button>
-                            <span id="adminSettingsMsg" class="text-xs font-medium text-emerald-700"></span>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Registered Users Table -->
-                <div class="lg:col-span-7 card p-6 space-y-4">
-                    <div class="flex items-center justify-between border-b border-gray-200 pb-3">
-                        <div class="flex items-center gap-2.5">
-                            <span class="icon-badge bg-slate-200 text-slate-700"><i
-                                    class="fa-solid fa-users-gear"></i></span>
-                            <h2 class="text-base font-semibold text-gray-900">Registered Users</h2>
-                        </div>
-                        <button type="button" id="refreshAdminBtn"
-                            class="btn-secondary px-2.5 py-1 text-xs">Refresh</button>
-                    </div>
-                    <div
-                        class="overflow-x-auto max-h-[380px] custom-scrollbar border border-gray-200 rounded-lg bg-white">
-                        <table class="w-full text-left text-xs">
-                            <thead class="bg-gray-50 text-gray-600 sticky top-0 border-b border-gray-200">
-                                <tr>
-                                    <th class="py-2.5 px-3 font-medium">User</th>
-                                    <th class="py-2.5 px-3 font-medium">System</th>
-                                    <th class="py-2.5 px-3 font-medium">Joined</th>
-                                    <th class="py-2.5 px-3 font-medium">Status</th>
-                                    <th class="py-2.5 px-3 font-medium text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adminUsersTableBody" class="divide-y divide-gray-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== APP GUIDE VIEW ==================== -->
-        <section id="viewGuide" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
-            <div class="card card-sky p-6">
-                <div class="flex items-center gap-3">
-                    <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-book-open"></i></span>
-                    <div>
-                        <h1 class="text-lg font-bold text-gray-900">App Guide &amp; User Manual</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Everything you need to get accurate solar forecasts and
-                            optimize daily energy usage.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="card p-5 space-y-2">
-                    <div class="flex items-center gap-2.5">
-                        <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-1"></i></span>
-                        <h2 class="text-sm font-semibold text-gray-900">Guest vs. Registered Mode</h2>
-                    </div>
-                    <p class="text-xs text-gray-600 leading-relaxed">
-                        In <strong>Guest Mode</strong>, enter your panel capacity (kWp), inverter rating (kW), and daily
-                        load (kWh), choose any of the next 4 days, and click <strong>Predict</strong>.
-                        <strong>Registered users</strong> save their system profile in Firebase so forecasts load
-                        automatically for Today, Tomorrow, Day After Tomorrow, and In 3 Days.
-                    </p>
-                </div>
-
-                <div class="card p-5 space-y-2">
-                    <div class="flex items-center gap-2.5">
-                        <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-2"></i></span>
-                        <h2 class="text-sm font-semibold text-gray-900">Live Weather &amp; Solar Forecast</h2>
-                    </div>
-                    <p class="text-xs text-gray-600 leading-relaxed">
-                        Every time you switch day tabs, refresh, or press Predict, the app fetches live hourly weather
-                        for Bahawalpur from Open-Meteo (irradiance, cloud cover, temperature, humidity, wind, rain) and
-                        runs our trained XGBoost model for a fresh hourly forecast.
-                    </p>
-                </div>
-
-                <div class="card p-5 space-y-2">
-                    <div class="flex items-center gap-2.5">
-                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i class="fa-solid fa-3"></i></span>
-                        <h2 class="text-sm font-semibold text-gray-900">Peak Hours &amp; Appliance Scheduling</h2>
-                    </div>
-                    <p class="text-xs text-gray-600 leading-relaxed">
-                        The <strong>Daily Usage Guidance</strong> card highlights the 3-hour peak solar window (e.g.,
-                        11:00–14:00), compares predicted generation against your daily consumption, and advises when to
-                        run heavy loads like ACs, water pumps, or washing machines.
-                    </p>
-                </div>
-
-                <div class="card p-5 space-y-2">
-                    <div class="flex items-center gap-2.5">
-                        <span class="icon-badge bg-indigo-100 text-indigo-700"><i class="fa-solid fa-4"></i></span>
-                        <h2 class="text-sm font-semibold text-gray-900">History &amp; Smart Alerts</h2>
-                    </div>
-                    <p class="text-xs text-gray-600 leading-relaxed">
-                        Browse past predictions in <strong>History</strong>; clicking <em>View</em> loads both that
-                        day's forecast and its weather card. Enable alerts in your Profile to receive daily peak-hour
-                        notifications and low-generation warnings.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== ABOUT VIEW ==================== -->
-        <section id="viewAbout" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
-            <div class="card card-amber p-6">
-                <div class="flex items-center gap-3">
-                    <span class="icon-badge bg-amber-100 text-amber-700"><i class="fa-solid fa-sun"></i></span>
-                    <div>
-                        <h1 class="text-lg font-bold text-gray-900">About Solar Forecast</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Photovoltaic Generation Forecasting for Bahawalpur,
-                            Pakistan.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card p-6 space-y-4">
-                <h2 class="text-base font-semibold text-gray-900">Project Overview</h2>
-                <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                    <strong>Solar Forecast</strong> helps homeowners, businesses, and solar engineers in Bahawalpur
-                    predict hourly photovoltaic energy output up to 4 days in advance. By combining real-time
-                    meteorological telemetry with machine learning, users can optimize appliance scheduling, reduce grid
-                    reliance, and anticipate cloudy or low-yield days.
-                </p>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
-                        <p class="text-[11px] font-semibold text-gray-500 uppercase">ML Engine</p>
-                        <p class="text-sm font-bold text-gray-900 mt-1">XGBoost Regressor</p>
-                        <p class="text-[11px] text-gray-500 mt-0.5">R² = 0.99997 &middot; MAE 0.0033 kWh</p>
-                    </div>
-                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
-                        <p class="text-[11px] font-semibold text-gray-500 uppercase">Training Dataset</p>
-                        <p class="text-sm font-bold text-gray-900 mt-1">2020 – 2025</p>
-                        <p class="text-[11px] text-gray-500 mt-0.5">52,608 hourly Bahawalpur records</p>
-                    </div>
-                    <div class="p-3.5 rounded-lg bg-gray-50 border border-gray-200">
-                        <p class="text-[11px] font-semibold text-gray-500 uppercase">Weather Source</p>
-                        <p class="text-sm font-bold text-gray-900 mt-1">Open-Meteo API</p>
-                        <p class="text-[11px] text-gray-500 mt-0.5">Live GTI, DNI, DHI, cloud &amp; temp</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card p-6 space-y-4">
-                <h2 class="text-base font-semibold text-gray-900">Development Team</h2>
-                <p class="text-xs text-gray-600">Developed at <strong>Islamia University of Bahawalpur</strong>:</p>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="p-4 rounded-xl border border-gray-200 bg-white flex items-center gap-3.5">
-                        <img class="w-12 h-12 rounded-full shrink-0 shadow-sm" alt="Khuzema Qayyum"
-                            src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' rx='48' fill='url(%23g1)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EKQ%3C/text%3E%3C/svg%3E">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-gray-900 truncate">Khuzema Qayyum</p>
-                            <p class="text-xs text-gray-500 mt-0.5">Department of Artificial Intelligence</p>
-                        </div>
-                    </div>
-                    <div class="p-4 rounded-xl border border-gray-200 bg-white flex items-center gap-3.5">
-                        <img class="w-12 h-12 rounded-full shrink-0 shadow-sm" alt="Muhammad Ahmad"
-                            src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cdefs%3E%3ClinearGradient id='g2' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230ea5e9'/%3E%3Cstop offset='100%25' stop-color='%236366f1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' rx='48' fill='url(%23g2)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EMA%3C/text%3E%3C/svg%3E">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-gray-900 truncate">Muhammad Ahmad</p>
-                            <p class="text-xs text-gray-500 mt-0.5">Department of Artificial Intelligence</p>
-                        </div>
-                    </div>
-                    <div class="p-4 rounded-xl border border-gray-200 bg-white flex items-center gap-3.5">
-                        <img class="w-12 h-12 rounded-full shrink-0 shadow-sm" alt="Aziz ur Rehman"
-                            src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Cdefs%3E%3ClinearGradient id='g3' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230d9488'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='96' height='96' rx='48' fill='url(%23g3)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EAR%3C/text%3E%3C/svg%3E">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-gray-900 truncate">Aziz ur Rehman</p>
-                            <p class="text-xs text-gray-500 mt-0.5">Department of Artificial Intelligence</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== CONTACT VIEW ==================== -->
-        <section id="viewContact" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
-            <div class="card card-teal p-6">
-                <div class="flex items-center gap-3">
-                    <span class="icon-badge bg-teal-100 text-teal-700"><i class="fa-solid fa-envelope"></i></span>
-                    <div>
-                        <h1 class="text-lg font-bold text-gray-900">Contact &amp; Support</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Reach out for technical questions, feedback, or academic
-                            collaboration.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-5 space-y-3">
-                    <div class="card p-4 flex items-start gap-3">
-                        <span class="icon-badge bg-amber-100 text-amber-700"><i
-                                class="fa-solid fa-building-columns"></i></span>
-                        <div>
-                            <p class="text-xs font-semibold text-gray-900">Institution</p>
-                            <p class="text-xs text-gray-600 mt-0.5">The Islamia University of Bahawalpur (IUB),
-                                Bahawalpur, Punjab, Pakistan</p>
-                        </div>
-                    </div>
-                    <div class="card p-4 flex items-start gap-3">
-                        <span class="icon-badge bg-sky-100 text-sky-700"><i class="fa-solid fa-at"></i></span>
-                        <div>
-                            <p class="text-xs font-semibold text-gray-900">Developer Contact</p>
-                            <p class="text-xs text-gray-600 mt-0.5">khuzemaqayyum.me &middot; GitHub: khuzema37</p>
-                        </div>
-                    </div>
-                    <div class="card p-4 flex items-start gap-3">
-                        <span class="icon-badge bg-emerald-100 text-emerald-700"><i
-                                class="fa-solid fa-location-dot"></i></span>
-                        <div>
-                            <p class="text-xs font-semibold text-gray-900">Forecast Region</p>
-                            <p class="text-xs text-gray-600 mt-0.5">Bahawalpur (29.3544° N, 71.6911° E &middot;
-                                Asia/Karachi)</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="lg:col-span-7 card p-6 space-y-4">
-                    <h2 class="text-base font-semibold text-gray-900 border-b border-gray-200 pb-2.5">Send a Message
-                    </h2>
-                    <form id="contactForm" class="space-y-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <form id="profileForm" class="space-y-4">
                             <div>
-                                <label for="contactName" class="block text-xs font-medium text-gray-700 mb-1">Your
-                                    Name</label>
-                                <input type="text" id="contactName" required class="input-field"
-                                    placeholder="e.g. Ali Raza">
+                                <label for="profSystemName" class="block text-xs font-medium text-gray-700 mb-1">System Name</label>
+                                <input type="text" id="profSystemName" required maxlength="60" class="input-field">
                             </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="profCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panel Capacity (kWp)</label>
+                                    <input type="number" step="0.1" min="0.1" max="1000" id="profCapacity" required class="input-field">
+                                    <p class="text-[11px] text-gray-500 mt-1">Total rated DC output of your panels.</p>
+                                </div>
+                                <div>
+                                    <label for="profInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter Capacity (kW)</label>
+                                    <input type="number" step="0.1" min="0.1" max="1000" id="profInverter" required class="input-field">
+                                    <p class="text-[11px] text-gray-500 mt-1">Maximum AC clipping limit of your inverter.</p>
+                                </div>
+                            </div>
+
                             <div>
-                                <label for="contactEmail"
-                                    class="block text-xs font-medium text-gray-700 mb-1">Email</label>
-                                <input type="email" id="contactEmail" required class="input-field"
-                                    placeholder="you@example.com">
+                                <label for="profConsumption" class="block text-xs font-medium text-gray-700 mb-1">Average Daily Consumption (kWh/day)</label>
+                                <input type="number" step="0.1" min="0.1" max="10000" id="profConsumption" required class="input-field">
+                            </div>
+
+                            <div class="sub-tile p-3.5 text-xs text-gray-600 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                <div><span class="text-gray-500">Location:</span> <strong>Bahawalpur</strong></div>
+                                <div><span class="text-gray-500">Tilt:</span> <strong>30° (Fixed)</strong></div>
+                                <div><span class="text-gray-500">Azimuth:</span> <strong>0° South (Fixed)</strong></div>
+                            </div>
+
+                            <div class="flex items-start justify-between gap-4 pt-3 border-t border-gray-200">
+                                <div>
+                                    <label for="profAlertsEnabled" class="text-sm font-medium text-gray-900">Daily Peak &amp; Drop Alerts</label>
+                                    <p class="text-xs text-gray-500">Receive alerts when solar drops below threshold and daily peak windows.</p>
+                                </div>
+                                <input type="checkbox" id="profAlertsEnabled"
+                                    class="mt-1 h-4 w-4 rounded border-gray-300 text-[#16A34A] focus:ring-[#16A34A]">
+                            </div>
+
+                            <div class="pt-2 flex items-center justify-between gap-3">
+                                <button type="submit" id="saveProfileBtn" class="btn-primary px-5 py-2 text-sm">Save Configuration</button>
+                                <span id="profileStatusMsg" class="text-xs font-medium text-[#16A34A]"></span>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- ==================== 6. ADMIN CONSOLE VIEW ==================== -->
+                <section id="viewAdmin" class="hidden space-y-5 animate-view">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Total Users</p>
+                            <div id="adminStatUsers" class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
+                        </div>
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Active Accounts</p>
+                            <div id="adminStatActive" class="mt-1.5 text-2xl font-bold text-[#16A34A] tabular-nums">--</div>
+                        </div>
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Saved Forecasts</p>
+                            <div id="adminStatPreds" class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">--</div>
+                        </div>
+                        <div class="card p-4">
+                            <p class="text-xs font-medium text-gray-500">Page Views</p>
+                            <div id="adminStatViews" class="mt-1.5 text-2xl font-bold text-[#3B82F6] tabular-nums">--</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div class="lg:col-span-6 card p-5">
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">Page Views &amp; Forecast Runs</h3>
+                            <p class="text-xs text-gray-500 mb-3">Last 14 days activity</p>
+                            <div class="h-[220px]">
+                                <canvas id="adminTrafficChart"></canvas>
                             </div>
                         </div>
-                        <div>
-                            <label for="contactSubject"
-                                class="block text-xs font-medium text-gray-700 mb-1">Subject</label>
-                            <input type="text" id="contactSubject" required class="input-field"
-                                placeholder="Forecast feedback or inquiry">
+                        <div class="lg:col-span-3 card p-5">
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">System Sizes</h3>
+                            <p class="text-xs text-gray-500 mb-3">Panel capacity tiers</p>
+                            <div class="h-[220px]">
+                                <canvas id="adminCapacityChart"></canvas>
+                            </div>
                         </div>
-                        <div>
-                            <label for="contactMessage"
-                                class="block text-xs font-medium text-gray-700 mb-1">Message</label>
-                            <textarea id="contactMessage" rows="3" required class="input-field"
-                                placeholder="Write your message..."></textarea>
+                        <div class="lg:col-span-3 card p-5">
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">Users &amp; Alerts</h3>
+                            <p class="text-xs text-gray-500 mb-3">Account breakdown</p>
+                            <div class="h-[220px]">
+                                <canvas id="adminUsersChart"></canvas>
+                            </div>
                         </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <button type="submit" class="btn-primary px-4 py-2 text-xs">Send Message</button>
-                            <span id="contactStatusMsg" class="text-xs font-medium text-emerald-700"></span>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== PRIVACY POLICY VIEW ==================== -->
-        <section id="viewPrivacy" class="hidden space-y-6 animate-view max-w-4xl mx-auto">
-            <div class="card card-indigo p-6">
-                <div class="flex items-center gap-3">
-                    <span class="icon-badge bg-indigo-100 text-indigo-700"><i
-                            class="fa-solid fa-user-shield"></i></span>
-                    <div>
-                        <h1 class="text-lg font-bold text-gray-900">Privacy Policy</h1>
-                        <p class="text-xs text-gray-600 mt-0.5">Last updated: December 2026 &middot; Transparent data
-                            handling for Web &amp; Mobile Apps.</p>
                     </div>
-                </div>
-            </div>
 
-            <div class="card p-6 space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
-                <div>
-                    <h2 class="text-sm font-semibold text-gray-900 mb-1">1. Information We Collect</h2>
-                    <p>When you register an account, we store your email/username and your solar system configuration
-                        (system name, panel capacity in kWp, inverter rating in kW, daily consumption target, and alert
-                        preferences) in Google Firebase Authentication and Cloud Firestore.</p>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div class="lg:col-span-5 card p-5 space-y-4">
+                            <h3 class="text-sm font-semibold text-gray-900 border-b border-gray-200 pb-2.5">Platform Settings</h3>
+                            <form id="adminSettingsForm" class="space-y-3.5">
+                                <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
+                                    <span>Maintenance Mode</span>
+                                    <input type="checkbox" id="adminMaintenanceMode" class="h-4 w-4 rounded border-gray-300 text-[#16A34A]">
+                                </label>
+                                <label class="flex items-center justify-between gap-3 text-sm text-gray-700">
+                                    <span>Allow New Registrations</span>
+                                    <input type="checkbox" id="adminRegistrationEnabled" class="h-4 w-4 rounded border-gray-300 text-[#16A34A]">
+                                </label>
+                                <div>
+                                    <label for="adminDropThreshold" class="block text-xs font-medium text-gray-700 mb-1">Drop Alert Threshold (%)</label>
+                                    <input type="number" min="5" max="90" id="adminDropThreshold" class="input-field" required>
+                                </div>
+                                <div>
+                                    <label for="adminAnnouncement" class="block text-xs font-medium text-gray-700 mb-1">Site Announcement</label>
+                                    <input type="text" maxlength="250" id="adminAnnouncement" class="input-field" placeholder="Optional banner message...">
+                                </div>
+                                <div class="flex items-center justify-between gap-3 pt-1">
+                                    <button type="submit" class="btn-primary px-4 py-2 text-xs">Save Settings</button>
+                                    <span id="adminSettingsMsg" class="text-xs font-medium text-[#16A34A]"></span>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="lg:col-span-7 card p-5 space-y-3">
+                            <div class="flex items-center justify-between border-b border-gray-200 pb-2.5">
+                                <h3 class="text-sm font-semibold text-gray-900">Registered Users</h3>
+                                <button type="button" id="refreshAdminBtn" class="btn-secondary px-2.5 py-1 text-xs">Refresh</button>
+                            </div>
+                            <div class="overflow-x-auto max-h-[360px] custom-scrollbar border border-gray-200 rounded-lg">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-gray-50 text-gray-600 sticky top-0 border-b border-gray-200">
+                                        <tr>
+                                            <th class="py-2.5 px-3 font-medium">User</th>
+                                            <th class="py-2.5 px-3 font-medium">System</th>
+                                            <th class="py-2.5 px-3 font-medium">Joined</th>
+                                            <th class="py-2.5 px-3 font-medium">Status</th>
+                                            <th class="py-2.5 px-3 font-medium text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminUsersTableBody" class="divide-y divide-gray-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 7. APP GUIDE VIEW ==================== -->
+                <section id="viewGuide" class="hidden space-y-5 animate-view max-w-4xl">
+                    <div class="card p-5">
+                        <h2 class="text-lg font-semibold text-gray-900">App Guide &amp; Documentation</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">How to interpret forecasts and plan daily solar energy consumption.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="card p-5 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-900">1. Guest vs. Registered Mode</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">Guests can enter system specs, browse the past 7 days, and forecast Today and Tomorrow. Registered accounts save system settings in Firebase and unlock up to 3 future forecast days.</p>
+                        </div>
+                        <div class="card p-5 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-900">2. Live Weather &amp; Model Runs</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">Every forecast fetches live hourly Bahawalpur meteorological data from Open-Meteo (GTI, cloud cover, temperature, humidity, wind, precipitation) and runs the trained XGBoost model (or physics estimate for custom inverter ratios).</p>
+                        </div>
+                        <div class="card p-5 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-900">3. Peak Hours &amp; Appliances</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">The peak generation window identifies the strongest 3-hour solar period. Schedule flexible high-wattage appliances inside that window to reduce grid draw.</p>
+                        </div>
+                        <div class="card p-5 space-y-2">
+                            <h3 class="text-sm font-semibold text-gray-900">4. Energy (kWh) vs. Power (kW)</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">Use the hourly chart toggle to switch between hourly energy (kWh) and average hourly power (kW). Panel capacity is measured in peak DC kilowatts (kWp).</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 8. ABOUT VIEW ==================== -->
+                <section id="viewAbout" class="hidden space-y-5 animate-view max-w-4xl">
+                    <div class="card p-6 space-y-3">
+                        <h2 class="text-lg font-semibold text-gray-900">About Solar Forecast</h2>
+                        <p class="text-sm text-gray-600 leading-relaxed">Solar Forecast provides hourly photovoltaic generation forecasting for Bahawalpur, Pakistan by combining Open-Meteo meteorological forecasts with an XGBoost machine learning model trained on 2020–2025 hourly weather data (52,608 records).</p>
+                    </div>
+                    <div class="card p-6 space-y-4">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-900">Development Team</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">Islamia University of Bahawalpur</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div class="sub-tile p-4 flex items-center gap-3.5">
+                                <img class="w-11 h-11 rounded-full shrink-0" alt="Khuzema Qayyum"
+                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%2316A34A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EKQ%3C/text%3E%3C/svg%3E">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-gray-900 truncate">Khuzema Qayyum</p>
+                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                                </div>
+                            </div>
+                            <div class="sub-tile p-4 flex items-center gap-3.5">
+                                <img class="w-11 h-11 rounded-full shrink-0" alt="Muhammad Ahmad"
+                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%233B82F6'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EMA%3C/text%3E%3C/svg%3E">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-gray-900 truncate">Muhammad Ahmad</p>
+                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                                </div>
+                            </div>
+                            <div class="sub-tile p-4 flex items-center gap-3.5">
+                                <img class="w-11 h-11 rounded-full shrink-0" alt="Aziz ur Rehman"
+                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%23F59E0B'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EAR%3C/text%3E%3C/svg%3E">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-gray-900 truncate">Aziz ur Rehman</p>
+                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 9. CONTACT VIEW ==================== -->
+                <section id="viewContact" class="hidden space-y-5 animate-view max-w-4xl">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        <div class="lg:col-span-5 space-y-3">
+                            <div class="card p-4">
+                                <p class="text-xs font-semibold text-gray-900">Institution</p>
+                                <p class="text-xs text-gray-500 mt-1">The Islamia University of Bahawalpur (IUB), Punjab, Pakistan</p>
+                            </div>
+                            <div class="card p-4">
+                                <p class="text-xs font-semibold text-gray-900">Developer Portal</p>
+                                <p class="text-xs text-gray-500 mt-1">khuzemaqayyum.me &middot; GitHub: khuzema37</p>
+                            </div>
+                            <div class="card p-4">
+                                <p class="text-xs font-semibold text-gray-900">Forecast Region</p>
+                                <p class="text-xs text-gray-500 mt-1">Bahawalpur (29.3956° N, 71.6836° E &middot; Asia/Karachi)</p>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-7 card p-5 space-y-4">
+                            <h2 class="text-base font-semibold text-gray-900">Send a Message</h2>
+                            <form id="contactForm" class="space-y-3">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label for="contactName" class="block text-xs font-medium text-gray-700 mb-1">Your Name</label>
+                                        <input type="text" id="contactName" required class="input-field" placeholder="e.g. Ali Raza">
+                                    </div>
+                                    <div>
+                                        <label for="contactEmail" class="block text-xs font-medium text-gray-700 mb-1">Email</label>
+                                        <input type="email" id="contactEmail" required class="input-field" placeholder="you@example.com">
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="contactSubject" class="block text-xs font-medium text-gray-700 mb-1">Subject</label>
+                                    <input type="text" id="contactSubject" required class="input-field" placeholder="Feedback or inquiry">
+                                </div>
+                                <div>
+                                    <label for="contactMessage" class="block text-xs font-medium text-gray-700 mb-1">Message</label>
+                                    <textarea id="contactMessage" rows="3" required class="input-field" placeholder="Write your message..."></textarea>
+                                </div>
+                                <div class="flex items-center justify-between gap-3">
+                                    <button type="submit" class="btn-primary px-4 py-2 text-xs">Send Message</button>
+                                    <span id="contactStatusMsg" class="text-xs font-medium text-[#16A34A]"></span>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== 10. PRIVACY POLICY VIEW ==================== -->
+                <section id="viewPrivacy" class="hidden space-y-5 animate-view max-w-4xl">
+                    <div class="card p-6 space-y-4 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                        <div>
+                            <h2 class="text-lg font-semibold text-gray-900">Privacy Policy</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Last updated: December 2026</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">1. Information We Collect</h3>
+                            <p>When you register an account, we store your email/username and solar system configuration (system name, panel capacity, inverter rating, daily consumption target, and alert preferences) in Google Firebase Authentication and Cloud Firestore.</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">2. Forecast &amp; Weather Data</h3>
+                            <p>Guest predictions are processed without creating a user profile. For registered users, daily forecast summaries are saved in your private Firestore history. Live weather data is retrieved from Open-Meteo for Bahawalpur coordinates.</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">3. Notifications &amp; Preferences</h3>
+                            <p>Theme preference (Light/Dark) is stored locally on your device. Notifications are sent only if you enable solar alerts and grant permission.</p>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900 mb-1">4. Security &amp; Data Control</h3>
+                            <p>We do not sell or share personal account data with third-party advertisers. You can update your configuration or request account deletion at any time.</p>
+                        </div>
+                    </div>
+                </section>
+            </main>
+
+            <!-- Compact Footer -->
+            <footer class="site-footer py-4 px-4 text-center text-xs space-y-1.5">
+                <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-medium">
+                    <button type="button" class="footer-nav-link hover:underline" data-view="guide">App Guide</button>
+                    <button type="button" class="footer-nav-link hover:underline" data-view="about">About</button>
+                    <button type="button" class="footer-nav-link hover:underline" data-view="contact">Contact</button>
+                    <button type="button" class="footer-nav-link hover:underline" data-view="privacy">Privacy Policy</button>
                 </div>
-                <div>
-                    <h2 class="text-sm font-semibold text-gray-900 mb-1">2. Forecast &amp; Weather Data</h2>
-                    <p>Guest predictions are processed in real time without creating a user profile. For registered
-                        users, daily forecast summaries are saved in your private Firestore history so you can review
-                        past solar performance. Live weather telemetry is retrieved from Open-Meteo for Bahawalpur
-                        coordinates.</p>
-                </div>
-                <div>
-                    <h2 class="text-sm font-semibold text-gray-900 mb-1">3. Notifications &amp; Local Preferences</h2>
-                    <p>Theme preference (Light/Dark) is stored locally on your device. Browser and mobile push
-                        notifications are only triggered if you enable solar alerts and grant notification permission on
-                        your device.</p>
-                </div>
-                <div>
-                    <h2 class="text-sm font-semibold text-gray-900 mb-1">4. Data Security &amp; Control</h2>
-                    <p>We do not sell, rent, or share personal account data with third-party advertisers. You may update
-                        your system settings or request account deletion through an administrator at any time.</p>
-                </div>
-            </div>
-        </section>
-    </main>
+                <p>Developed by <span class="font-medium text-gray-900">Khuzema Qayyum, Muhammad Ahmad, Aziz ur Rehman</span></p>
+                <p>Islamia University of Bahawalpur</p>
+            </footer>
+        </div>
+    </div>
 
     <!-- ==================== AUTH MODAL ==================== -->
-    <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3 sm:p-4">
-        <div
-            class="animate-modal bg-white rounded-xl border border-gray-200 shadow-xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 sm:p-6 relative">
-            <button type="button" id="closeAuthModalBtn"
-                class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-                <i class="fa-solid fa-xmark text-lg"></i>
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+        <div class="animate-modal card w-full max-w-md max-h-[92vh] overflow-y-auto p-5 sm:p-6 relative">
+            <button type="button" id="closeAuthModalBtn" class="absolute top-4 right-4 btn-ghost w-8 h-8 flex items-center justify-center" aria-label="Close modal">
+                <i class="fa-solid fa-xmark"></i>
             </button>
 
             <div class="flex gap-4 border-b border-gray-200 mb-5">
-                <button type="button" id="tabLoginMode"
-                    class="pb-2.5 text-sm font-semibold border-b-2 border-gray-900 text-gray-900">Sign In</button>
-                <button type="button" id="tabRegisterMode"
-                    class="pb-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-800">Create
-                    Account</button>
+                <button type="button" id="tabLoginMode" class="pb-2.5 text-sm font-semibold border-b-2 border-[#16A34A] text-gray-900">Sign In</button>
+                <button type="button" id="tabRegisterMode" class="pb-2.5 text-sm font-medium border-b-2 border-transparent text-gray-500">Create Account</button>
             </div>
 
             <!-- Login Form -->
             <form id="loginForm" class="space-y-4">
                 <div>
-                    <label for="loginUsername" class="block text-xs font-medium text-gray-700 mb-1">Email or
-                        Username</label>
-                    <input type="text" id="loginUsername" required class="input-field"
-                        placeholder="e.g. khuzema or email@example.com">
+                    <label for="loginUsername" class="block text-xs font-medium text-gray-700 mb-1">Email or Username</label>
+                    <input type="text" id="loginUsername" required class="input-field" placeholder="you@example.com">
                 </div>
                 <div>
                     <label for="loginPassword" class="block text-xs font-medium text-gray-700 mb-1">Password</label>
                     <input type="password" id="loginPassword" required class="input-field" placeholder="••••••••">
                 </div>
+                <div class="flex items-center justify-between text-xs">
+                    <button type="button" id="forgotPasswordBtn" class="text-[#16A34A] hover:underline font-medium">Forgot password?</button>
+                </div>
                 <p id="loginError" class="text-xs text-red-600"></p>
+                <p id="loginResetMsg" class="text-xs text-[#16A34A]"></p>
                 <button type="submit" class="btn-primary w-full py-2.5 text-sm">Sign In</button>
             </form>
 
@@ -1071,15 +973,12 @@
             <form id="registerForm" class="hidden space-y-3.5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label for="regUsername" class="block text-xs font-medium text-gray-700 mb-1">Email or
-                            Username</label>
-                        <input type="text" id="regUsername" required minlength="3" class="input-field"
-                            placeholder="khuzema or email">
+                        <label for="regUsername" class="block text-xs font-medium text-gray-700 mb-1">Email or Username</label>
+                        <input type="text" id="regUsername" required minlength="3" class="input-field" placeholder="you@example.com">
                     </div>
                     <div>
                         <label for="regPassword" class="block text-xs font-medium text-gray-700 mb-1">Password</label>
-                        <input type="password" id="regPassword" required minlength="6" class="input-field"
-                            placeholder="Min 6 chars">
+                        <input type="password" id="regPassword" required minlength="6" class="input-field" placeholder="Min 6 chars">
                     </div>
                 </div>
                 <div>
@@ -1088,45 +987,32 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
-                        <label for="regCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panels
-                            (kWp)</label>
-                        <input type="number" step="0.1" min="0.1" max="1000" id="regCapacity" value="5.0" required
-                            class="input-field">
+                        <label for="regCapacity" class="block text-xs font-medium text-gray-700 mb-1">Panels (kWp)</label>
+                        <input type="number" step="0.1" min="0.1" max="1000" id="regCapacity" value="5.0" required class="input-field">
                     </div>
                     <div>
-                        <label for="regInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter
-                            (kW)</label>
-                        <input type="number" step="0.1" min="0.1" max="1000" id="regInverter" value="5.0" required
-                            class="input-field">
+                        <label for="regInverter" class="block text-xs font-medium text-gray-700 mb-1">Inverter (kW)</label>
+                        <input type="number" step="0.1" min="0.1" max="1000" id="regInverter" value="5.0" required class="input-field">
                     </div>
                     <div>
-                        <label for="regConsumption" class="block text-xs font-medium text-gray-700 mb-1">Usage
-                            (kWh)</label>
-                        <input type="number" step="0.1" min="0.1" max="10000" id="regConsumption" value="12.0" required
-                            class="input-field">
+                        <label for="regConsumption" class="block text-xs font-medium text-gray-700 mb-1">Usage (kWh)</label>
+                        <input type="number" step="0.1" min="0.1" max="10000" id="regConsumption" value="12.0" required class="input-field">
                     </div>
                 </div>
                 <label class="flex items-center gap-2 text-xs text-gray-600 pt-1">
-                    <input type="checkbox" id="regAlerts" checked class="rounded border-gray-300 text-amber-600">
+                    <input type="checkbox" id="regAlerts" checked class="rounded border-gray-300 text-[#16A34A]">
                     Enable production drop &amp; peak-hour alerts
                 </label>
                 <p id="registerError" class="text-xs text-red-600"></p>
-                <button type="submit" class="btn-primary w-full py-2.5 text-sm">Create Account &amp; Save
-                    System</button>
+                <button type="submit" class="btn-primary w-full py-2.5 text-sm">Create Account &amp; Save System</button>
             </form>
         </div>
     </div>
 
     <!-- Toast Notifications Container -->
     <div id="toastContainer"
-        class="fixed top-24 sm:top-20 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"
+        class="fixed top-20 right-3 left-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"
         aria-live="polite"></div>
-
-    <footer class="site-footer py-4 px-3 text-center text-xs space-y-1.5">
-        <p>Project by <span class="font-medium text-gray-700">Khuzema Qayyum - Muhammad Ahmad - Aziz ur Rehman</span>
-        </p>
-        <p>Islamia University of Bahawalpur</p>
-    </footer>
 
     <script>
         (function () {
@@ -1146,7 +1032,7 @@
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script type="module" src="app.js?v=20261214-firebase"></script>
+    <script type="module" src="app.js?v=20261220-saas"></script>
 </body>
 
 </html>
