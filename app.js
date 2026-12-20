@@ -268,7 +268,64 @@ function splitWeatherRange(payload, startDate, numDays) {
     return bundles;
 }
 
-async function fetchWeatherRange(startDate, endDate) {
+const WEATHER_CACHE_KEY = 'solar_weather_cache_v1';
+let weatherLastFetchedAt = null;
+
+function readWeatherCache() {
+    try {
+        return JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY) || '{}');
+    } catch (_) {
+        return {};
+    }
+}
+
+function writeWeatherCache(cache) {
+    try {
+        const keys = Object.keys(cache).sort().slice(-30);
+        const pruned = {};
+        for (const k of keys) pruned[k] = cache[k];
+        localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(pruned));
+    } catch (_) { }
+}
+
+function weatherCacheTtlMs(dateStr) {
+    return dateStr < todayPK() ? 24 * 60 * 60 * 1000 : 15 * 60 * 1000;
+}
+
+function formatWeatherTimestamp(isoOrMs) {
+    if (!isoOrMs) return '--';
+    return new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit'
+    }).format(new Date(isoOrMs));
+}
+
+async function fetchWeatherRange(startDate, endDate, { forceRefresh = false } = {}) {
+    const diffDays = Math.round((new Date(endDate) - new Date(startDate)) / 86400000) + 1;
+    const cache = readWeatherCache();
+    const now = Date.now();
+
+    if (!forceRefresh) {
+        const cachedBundles = {};
+        let allFresh = true;
+        let newestTs = 0;
+        for (let i = 0; i < diffDays; i++) {
+            const d = addDays(startDate, i);
+            const entry = cache[d];
+            if (entry && entry.bundle && (now - Number(entry.fetchedAt || 0)) < weatherCacheTtlMs(d)) {
+                cachedBundles[d] = entry.bundle;
+                newestTs = Math.max(newestTs, Number(entry.fetchedAt || 0));
+            } else {
+                allFresh = false;
+                break;
+            }
+        }
+        if (allFresh && Object.keys(cachedBundles).length === diffDays) {
+            weatherLastFetchedAt = newestTs || now;
+            setText('weatherUpdatedLabel', `Updated: ${formatWeatherTimestamp(weatherLastFetchedAt)} (cached)`);
+            return cachedBundles;
+        }
+    }
+
     const params = new URLSearchParams({
         latitude: 29.3956,
         longitude: 71.6836,
@@ -280,11 +337,28 @@ async function fetchWeatherRange(startDate, endDate) {
         start_date: startDate,
         end_date: endDate
     });
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    let res;
+    try {
+        res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal: controller.signal });
+    } catch (err) {
+        if (err.name === 'AbortError') throw new Error('Weather request timed out. Please retry.');
+        throw err;
+    } finally {
+        clearTimeout(timeoutId);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) throw new Error(data.reason || 'Weather forecast unavailable.');
-    const diffDays = Math.round((new Date(endDate) - new Date(startDate)) / 86400000) + 1;
-    return splitWeatherRange(data, startDate, diffDays);
+    const split = splitWeatherRange(data, startDate, diffDays);
+    const fetchedAt = Date.now();
+    weatherLastFetchedAt = fetchedAt;
+    for (const [d, bundle] of Object.entries(split)) {
+        cache[d] = { bundle, fetchedAt };
+    }
+    writeWeatherCache(cache);
+    setText('weatherUpdatedLabel', `Updated: ${formatWeatherTimestamp(fetchedAt)}`);
+    return split;
 }
 
 async function ensureForecastBundles() {
@@ -532,11 +606,21 @@ function renderChart(hourly) {
 
     const isKw = chartUnit === 'kw';
     setText('hourlyChartSubtitle', isKw
-        ? 'Average hourly power output (kW, PKT)'
+        ? 'Average hourly power output (kW = kWh / 1 h, PKT)'
         : 'Predicted energy per hour (kWh, PKT)');
 
     const dataVals = hourly.map(r => Number(r.predicted_energy_kwh || 0));
     const peakVal = Math.max(...dataVals, 0);
+    const peakIdx = peakVal > 0 ? dataVals.indexOf(peakVal) : -1;
+    const peakBadge = byId('hourlyPeakBadge');
+    if (peakBadge) {
+        if (peakIdx >= 0) {
+            peakBadge.textContent = `Peak: ${hourly[peakIdx].time.slice(11, 16)} · ~${fmt(peakVal, 2)} kW`;
+            peakBadge.classList.remove('hidden');
+        } else {
+            peakBadge.classList.add('hidden');
+        }
+    }
 
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
@@ -550,9 +634,11 @@ function renderChart(hourly) {
                 borderWidth: 2.25,
                 fill: true,
                 tension: 0.32,
-                pointRadius: dataVals.map(v => (peakVal > 0 && v === peakVal ? 5 : 2)),
-                pointHoverRadius: 5,
-                pointBackgroundColor: dataVals.map(v => (peakVal > 0 && v === peakVal ? '#F59E0B' : lineColor))
+                pointRadius: dataVals.map((v, i) => (i === peakIdx ? 6 : 2)),
+                pointHoverRadius: 6,
+                pointBorderWidth: dataVals.map((_, i) => (i === peakIdx ? 2 : 0)),
+                pointBorderColor: dataVals.map((_, i) => (i === peakIdx ? (isDark ? '#182437' : '#FFFFFF') : lineColor)),
+                pointBackgroundColor: dataVals.map((_, i) => (i === peakIdx ? '#F59E0B' : lineColor))
             }]
         },
         options: {
@@ -563,7 +649,22 @@ function renderChart(hourly) {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: c => `~${fmt(c.parsed.y, 3)} ${isKw ? 'kW' : 'kWh'}`
+                        title: items => {
+                            const idx = items[0]?.dataIndex ?? -1;
+                            const label = items[0]?.label || '';
+                            return idx === peakIdx ? `${label} PKT · ★ Peak Hour` : `${label} PKT`;
+                        },
+                        label: c => {
+                            const val = c.parsed.y;
+                            return isKw
+                                ? `Avg Power: ~${fmt(val, 3)} kW (~${fmt(val, 3)} kWh/h)`
+                                : `Energy: ~${fmt(val, 3)} kWh (~${fmt(val, 3)} kW avg)`;
+                        },
+                        afterLabel: c => {
+                            const row = hourly[c.dataIndex];
+                            if (!row) return '';
+                            return `GTI: ${fmt(row.irradiance_w_m2, 0)} W/m² · Clouds: ${fmt(row.cloud_cover_pct, 0)}%`;
+                        }
                     }
                 }
             },
@@ -648,6 +749,7 @@ function renderDashboard(payload, consumptionKwh) {
     const peakPowerKw = Math.max(0, Number(stats.peak?.energy || 0));
 
     // Hero card
+    setText('heroForecastDate', `${formatDayTabLabel(payload.date)} · ${payload.date}`);
     setText('resultTotalKwh', `~${fmt(payload.total_daily_kwh, 2)}`);
     setText('resultSummaryLine', `Your ${fmt(capacity, 1)} kWp system is expected to generate approximately ~${fmt(payload.total_daily_kwh, 1)} kWh on ${payload.date}.`);
     setText('weatherBadge', `${weatherDescription(Number(outlook.weather_code))} · ${fmt(outlook.max_temperature_c, 0)}°C`);
@@ -892,12 +994,33 @@ function buildDayTabs() {
     }
 }
 
-async function loadGuestDayForecast(date) {
+function showDashboardError(message) {
+    byId('loadingDashboardContent')?.classList.add('hidden');
+    const wrap = byId('loadingDashboardErrorWrap');
+    if (wrap) {
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
+    }
+    const errEl = byId('loadingDashboardError');
+    if (errEl) {
+        errEl.textContent = message || 'Prediction failed. Please try again.';
+    }
+}
+
+function resetDashboardLoading() {
     byId('loadingDashboardContent')?.classList.remove('hidden');
-    byId('loadingDashboardError')?.classList.add('hidden');
+    const wrap = byId('loadingDashboardErrorWrap');
+    if (wrap) {
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+    }
     byId('loadingDashboardState')?.classList.remove('hidden');
     byId('guestEmptyState')?.classList.add('hidden');
     byId('dashboardResults')?.classList.add('hidden');
+}
+
+async function loadGuestDayForecast(date) {
+    resetDashboardLoading();
 
     try {
         await ensureForecastBundles();
@@ -914,21 +1037,13 @@ async function loadGuestDayForecast(date) {
         const pred = await apiPredict(date, cap, inv);
         renderDashboard(pred, cons);
     } catch (err) {
-        byId('loadingDashboardContent')?.classList.add('hidden');
-        const errEl = byId('loadingDashboardError');
-        if (errEl) {
-            errEl.textContent = err.message || 'Prediction failed.';
-            errEl.classList.remove('hidden');
-        }
+        showDashboardError(err.message || 'Prediction failed.');
     }
 }
 
 async function loadLoggedInDayForecast(date) {
     if (!currentUser) return;
-    byId('loadingDashboardContent')?.classList.remove('hidden');
-    byId('loadingDashboardError')?.classList.add('hidden');
-    byId('loadingDashboardState')?.classList.remove('hidden');
-    byId('dashboardResults')?.classList.add('hidden');
+    resetDashboardLoading();
     try {
         await ensureForecastBundles();
         if (!forecastBundles[date]) {
@@ -939,12 +1054,7 @@ async function loadLoggedInDayForecast(date) {
         const pred = await apiPredict(date, currentUser.capacity_kwp, currentUser.inverter_kw);
         renderDashboard(pred, currentUser.daily_consumption_kwh);
     } catch (err) {
-        byId('loadingDashboardContent')?.classList.add('hidden');
-        const errEl = byId('loadingDashboardError');
-        if (errEl) {
-            errEl.textContent = err.message || 'Prediction failed.';
-            errEl.classList.remove('hidden');
-        }
+        showDashboardError(err.message || 'Prediction failed.');
     }
 }
 
@@ -1164,6 +1274,14 @@ function updateAlertsPermissionUI() {
 }
 
 function switchView(viewName) {
+    if (viewName === 'profile' && !currentUser) {
+        showToast({ type: 'warning', icon: 'fa-lock', title: 'Sign In Required', message: 'Please sign in to manage your solar system.' });
+        viewName = 'dashboard';
+    }
+    if (viewName === 'admin' && (!currentUser || currentUser.role !== 'admin')) {
+        showToast({ type: 'danger', icon: 'fa-shield-halved', title: 'Access Denied', message: 'Administrator privileges are required.' });
+        viewName = 'dashboard';
+    }
     currentView = viewName;
     [
         'viewDashboard', 'viewHistory', 'viewAnalytics', 'viewAlerts',

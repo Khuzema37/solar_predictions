@@ -303,69 +303,6 @@
                         <p id="guestErrorMsg" class="text-xs text-red-600 mt-2.5"></p>
                     </div>
 
-                    <!-- Section B: Weather Overview -->
-                    <div id="weatherCard" class="card p-5 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <div id="weatherCardIcon"
-                                    class="w-11 h-11 rounded-xl badge-blue flex items-center justify-center text-xl shrink-0">
-                                    🌤️
-                                </div>
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <h3 class="text-sm font-semibold text-gray-900">Weather Overview</h3>
-                                        <span id="weatherCardDate" class="status-badge low tabular-nums">--</span>
-                                    </div>
-                                    <p id="weatherCardCondition" class="text-xs text-gray-500 mt-0.5">Loading weather
-                                        data...</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Max Temp</p>
-                                <p id="weatherCardTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
-                                    -- °C</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Min Temp</p>
-                                <p id="weatherCardMinTemp"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Cloud Cover</p>
-                                <p id="weatherCardClouds"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Humidity</p>
-                                <p id="weatherCardHumidity"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Wind Speed</p>
-                                <p id="weatherCardWind" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
-                                    -- km/h</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Precipitation</p>
-                                <p id="weatherCardPrecip"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
-                            </div>
-                            <div class="sub-tile p-3">
-                                <p class="text-[11px] text-gray-500">Peak GTI</p>
-                                <p id="weatherCardIrradiance"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
-                            </div>
-                        </div>
-
-                        <p id="weatherImpactSummary" class="text-xs text-gray-600 flex items-start gap-2 pt-0.5">
-                            <i class="fa-solid fa-circle-info text-[#3B82F6] mt-0.5 shrink-0"></i>
-                            <span>Fetching meteorological conditions to assess solar generation impact.</span>
-                        </p>
-                    </div>
-
                     <!-- Guest Waiting State -->
                     <div id="guestEmptyState" class="card p-10 text-center">
                         <div class="w-11 h-11 rounded-xl badge-green flex items-center justify-center mx-auto mb-3">
@@ -410,17 +347,18 @@
                                         <span
                                             class="text-xs font-semibold uppercase tracking-wider text-gray-500">Expected
                                             Daily Generation</span>
+                                        <span id="heroForecastDate" class="status-badge low tabular-nums">--</span>
                                         <span id="weatherBadge" class="status-badge active">--</span>
                                     </div>
                                     <div class="flex items-baseline gap-2">
                                         <span id="resultTotalKwh"
-                                            class="text-4xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
+                                            class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
                                         <span class="text-lg font-semibold text-[#16A34A]">kWh</span>
                                     </div>
                                     <p id="resultSummaryLine" class="text-sm text-gray-600">--</p>
                                 </div>
 
-                                <div class="grid grid-cols-3 gap-3 sm:gap-4 w-full sm:w-auto">
+                                <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full sm:w-auto">
                                     <div class="sub-tile px-3.5 py-2.5">
                                         <p class="text-[11px] text-gray-500">Peak Time</p>
                                         <p id="heroPeakHour"
@@ -492,7 +430,10 @@
                             <div class="lg:col-span-7 card p-5 flex flex-col">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                                     <div>
-                                        <h3 class="text-sm font-semibold text-gray-900">Hourly Generation</h3>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="text-sm font-semibold text-gray-900">Hourly Generation</h3>
+                                            <span id="hourlyPeakBadge" class="status-badge peak tabular-nums hidden">Peak: --</span>
+                                        </div>
                                         <p id="hourlyChartSubtitle" class="text-xs text-gray-500">Predicted energy per
                                             hour (kWh, PKT)</p>
                                     </div>
@@ -578,6 +519,70 @@
                                 class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
                         </div>
                     </div>
+
+                    <!-- Section B: Compact Weather Overview (Secondary context below primary forecast) -->
+                    <div id="weatherCard" class="card p-4 sm:p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-3">
+                                <div id="weatherCardIcon"
+                                    class="w-10 h-10 rounded-xl badge-blue flex items-center justify-center text-lg shrink-0">
+                                    🌤️
+                                </div>
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-sm font-semibold text-gray-900">Weather Overview</h3>
+                                        <span id="weatherCardDate" class="status-badge low tabular-nums">--</span>
+                                    </div>
+                                    <p id="weatherCardCondition" class="text-xs text-gray-500 mt-0.5">Loading weather
+                                        data...</p>
+                                </div>
+                            </div>
+                            <span id="weatherUpdatedLabel" class="text-[11px] text-gray-500 tabular-nums">Updated: --</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-temperature-high text-amber-500"></i> Max Temp</p>
+                                <p id="weatherCardTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
+                                    -- °C</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-temperature-low text-blue-500"></i> Min Temp</p>
+                                <p id="weatherCardMinTemp"
+                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud text-slate-400"></i> Clouds</p>
+                                <p id="weatherCardClouds"
+                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-droplet text-sky-500"></i> Humidity</p>
+                                <p id="weatherCardHumidity"
+                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-wind text-teal-500"></i> Wind</p>
+                                <p id="weatherCardWind" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
+                                    -- km/h</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud-rain text-indigo-500"></i> Rain</p>
+                                <p id="weatherCardPrecip"
+                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
+                            </div>
+                            <div class="sub-tile p-2.5">
+                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i> Peak GTI</p>
+                                <p id="weatherCardIrradiance"
+                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
+                            </div>
+                        </div>
+
+                        <p id="weatherImpactSummary" class="text-xs text-gray-600 flex items-start gap-2 pt-0.5">
+                            <i class="fa-solid fa-circle-info text-[#3B82F6] mt-0.5 shrink-0"></i>
+                            <span>Fetching meteorological conditions to assess solar generation impact.</span>
+                        </p>
+                    </div>
                 </section>
 
                 <!-- ==================== 2. FORECAST HISTORY VIEW ==================== -->
@@ -652,9 +657,10 @@
 
                     <div class="alert-banner info">
                         <i class="fa-solid fa-circle-info mt-0.5 shrink-0"></i>
-                        <span><strong>Note:</strong> Evaluation metrics (MAE, RMSE, R²) measure agreement against the
-                            estimated energy target on an 80/20 split of the 2020–2025 Bahawalpur dataset (52,608 hourly
-                            rows).</span>
+                        <span><strong>Methodology disclosure:</strong> These metrics (MAE, RMSE, R²) measure how closely
+                            the model reproduces the <em>physics-estimated energy target</em> on a random 80/20 split of
+                            the 2020–2025 Bahawalpur weather dataset (52,608 hourly rows). They do <strong>not</strong>
+                            represent independently verified real-world inverter-measured forecasting accuracy.</span>
                     </div>
 
                     <div class="card p-5 space-y-3">
@@ -915,8 +921,39 @@
                     <div class="card p-6 space-y-3">
                         <h2 class="text-lg font-semibold text-gray-900">About Solar Forecast</h2>
                         <p class="text-sm text-gray-600 leading-relaxed">Solar Forecast provides hourly photovoltaic
-                            generation forecasting for Bahawalpur, Pakistan using live weather forecasts and a model
+                            generation estimates for Bahawalpur, Pakistan using live weather forecasts and a model
                             trained on 2020–2025 hourly weather data (52,608 records).</p>
+                    </div>
+                    <div class="card p-6 space-y-4">
+                        <div>
+                            <h3 class="text-base font-semibold text-gray-900">Model &amp; Evaluation Methodology</h3>
+                            <p class="text-xs text-gray-500 mt-0.5">Transparency on training target, splits, and metric interpretation</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-gray-600">
+                            <div class="sub-tile p-3.5 space-y-1">
+                                <p class="font-semibold text-gray-900">Training Target</p>
+                                <p>Physics-estimated energy (<code class="text-[11px]">estimated_energy_kwh</code>) for a 5.0 kWp / 5.0 kW south-facing reference array (tilt 30°, azimuth 0°, PR 0.85, NOCT 45°C).</p>
+                            </div>
+                            <div class="sub-tile p-3.5 space-y-1">
+                                <p class="font-semibold text-gray-900">Dataset &amp; Split</p>
+                                <p>2020–2025 hourly Bahawalpur weather data (52,608 rows) using a random 80/20 split: 37,877 train, 4,209 validation, and 10,522 test records.</p>
+                            </div>
+                            <div class="sub-tile p-3.5 space-y-1">
+                                <p class="font-semibold text-gray-900">Hourly Test Metrics</p>
+                                <p class="tabular-nums">MAE: <strong>0.0033 kWh</strong> &middot; RMSE: <strong>0.0062 kWh</strong> &middot; R²: <strong>0.99997</strong></p>
+                            </div>
+                            <div class="sub-tile p-3.5 space-y-1">
+                                <p class="font-semibold text-gray-900">Daily Evaluation Metrics</p>
+                                <p class="tabular-nums">MAE: <strong>0.0311 kWh</strong> &middot; RMSE: <strong>0.0405 kWh</strong> &middot; R²: <strong>0.99983</strong></p>
+                            </div>
+                        </div>
+                        <div class="alert-banner warning">
+                            <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
+                            <span><strong>Important limitation:</strong> These scores measure agreement against the
+                                <em>physics-estimated target</em>, not independently verified real-world inverter
+                                measurements. Actual field output varies with shading, dust, soiling, panel
+                                degradation, and local weather forecast error.</span>
+                        </div>
                     </div>
                     <div class="card p-6 space-y-4">
                         <div>
