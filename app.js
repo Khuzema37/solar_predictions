@@ -375,11 +375,63 @@ async function ensureForecastBundles() {
 // ------------------------------------------
 let serverAwake = false;
 let wakePromise = null;
+let apiBlockedByClient = false;
+
+function clientPhysicsEstimate(bundle, capacityKwp, inverterKw) {
+    const hourly = bundle.hourly || {};
+    const count = hourly.time?.length || 24;
+    const PR = 0.85;
+    const NOCT = 45.0;
+    const TEMP_COEFF = -0.0035;
+
+    const resultHourly = [];
+    let totalKwh = 0;
+
+    for (let i = 0; i < count; i++) {
+        const time = hourly.time?.[i] || `${bundle.date}T00:00:00`;
+        const gti = Math.max(0, Number(hourly.global_tilted_irradiance?.[i]) || 0);
+        const temp = Number(hourly.temperature_2m?.[i]) || 25.0;
+        const cloud = Number(hourly.cloud_cover?.[i]) || 0;
+
+        const cellTemp = temp + ((NOCT - 20) / 800) * gti;
+        const tempFactor = Math.max(0, 1 + TEMP_COEFF * (cellTemp - 25));
+        const dc = (capacityKwp * gti / 1000) * PR * tempFactor;
+        const ac = Math.min(inverterKw, Math.max(0, dc));
+
+        totalKwh += ac;
+        resultHourly.push({
+            time: time.length === 16 ? `${time}:00` : time,
+            irradiance_w_m2: Math.round(gti * 1000) / 1000,
+            temperature_c: Math.round(temp * 100) / 100,
+            cloud_cover_pct: Math.round(cloud * 10) / 10,
+            predicted_energy_kwh: Math.round(ac * 1000000) / 1000000,
+            physics_energy_kwh: Math.round(ac * 1000000) / 1000000
+        });
+    }
+
+    const d = bundle.daily || {};
+    return {
+        date: bundle.date,
+        timezone: 'Asia/Karachi',
+        method: 'client_physics_estimate',
+        method_note: 'Client-side physics estimate (API blocked by browser ad blocker or extension).',
+        system: { capacity_kwp: capacityKwp, inverter_kw: inverterKw },
+        total_daily_kwh: Math.round(totalKwh * 10000) / 10000,
+        physics_total_kwh: Math.round(totalKwh * 10000) / 10000,
+        hourly: resultHourly,
+        outlook: {
+            max_temperature_c: Number(d.temperature_2m_max?.[0] ?? 0),
+            precipitation_mm: Number(d.precipitation_sum?.[0] ?? 0),
+            weather_code: Number(d.weather_code?.[0] ?? 0)
+        }
+    };
+}
 
 async function wakeUpServer() {
-    if (serverAwake) return true;
+    if (serverAwake || apiBlockedByClient) return true;
     if (wakePromise) return wakePromise;
     wakePromise = (async () => {
+        let immediateErrors = 0;
         for (let attempt = 1; attempt <= 20; attempt++) {
             try {
                 const res = await fetch(`${API_BASE}/health`, { headers: { Accept: 'application/json' } });
@@ -388,7 +440,16 @@ async function wakeUpServer() {
                     serverAwake = true;
                     return true;
                 }
-            } catch (_) { }
+            } catch (err) {
+                immediateErrors++;
+                // If the browser/client is blocking the request (e.g. ERR_BLOCKED_BY_CLIENT),
+                // fetch throws immediately without any network roundtrip. Stop polling to prevent console flood.
+                if (immediateErrors >= 2) {
+                    apiBlockedByClient = true;
+                    console.warn('API health check blocked by client extension or ad blocker. Fallback enabled.');
+                    return false;
+                }
+            }
             if (attempt < 20) {
                 await new Promise(r => setTimeout(r, 4000));
             }
@@ -401,7 +462,7 @@ async function wakeUpServer() {
 }
 
 async function apiPredict(date, capacity, inverter) {
-    if (!serverAwake) {
+    if (!serverAwake && !apiBlockedByClient) {
         await wakeUpServer();
     }
     let bundle = forecastBundles[date];
@@ -412,6 +473,10 @@ async function apiPredict(date, capacity, inverter) {
     }
     if (!bundle) throw new Error(`Weather data unavailable for ${date}.`);
 
+    if (apiBlockedByClient) {
+        return clientPhysicsEstimate(bundle, capacity, inverter);
+    }
+
     const body = JSON.stringify({
         capacity_kwp: capacity,
         inverter_kw: inverter,
@@ -421,28 +486,45 @@ async function apiPredict(date, capacity, inverter) {
     });
 
     for (let attempt = 1; attempt <= 6; attempt++) {
-        const res = await fetch(`${API_BASE}/api/predict`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body
-        });
-        const text = await res.text();
-        const isHtml = text.trimStart().startsWith('<');
-        if (isHtml || res.status === 502 || res.status === 503 || res.status === 504 || res.status === 429) {
-            serverAwake = false;
-            if (attempt < 6) {
-                await new Promise(r => setTimeout(r, 4000));
-                continue;
+        try {
+            const res = await fetch(`${API_BASE}/api/predict`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body
+            });
+            const text = await res.text();
+            const isHtml = text.trimStart().startsWith('<');
+            if (isHtml || res.status === 502 || res.status === 503 || res.status === 504 || res.status === 429) {
+                serverAwake = false;
+                if (attempt < 6) {
+                    await new Promise(r => setTimeout(r, 4000));
+                    continue;
+                }
+                throw new Error('Forecast server is waking up. Please try again in a moment.');
             }
-            throw new Error('Forecast server is waking up. Please try again in a moment.');
+            const payload = JSON.parse(text);
+            if (!res.ok) throw new Error(payload.detail || `Prediction error (${res.status})`);
+            serverAwake = true;
+            trackAnalytics('predictions_run');
+            return payload;
+        } catch (err) {
+            // Check if blocked by client (ad blocker / privacy extension / network offline)
+            if (err.name === 'TypeError' || err.message?.includes('fetch') || err.message?.includes('NetworkError')) {
+                apiBlockedByClient = true;
+                console.warn('Prediction API blocked or unreachable. Utilizing client physics estimation:', err);
+                showToast({
+                    type: 'info',
+                    icon: 'fa-shield-halved',
+                    title: 'Ad Blocker Detected',
+                    message: 'API requests are blocked by your browser ad blocker or extension. Using client-side physics estimation. Whitelist solar-predictions.onrender.com for live model predictions.',
+                    durationMs: 8000
+                });
+                return clientPhysicsEstimate(bundle, capacity, inverter);
+            }
+            throw err;
         }
-        const payload = JSON.parse(text);
-        if (!res.ok) throw new Error(payload.detail || `Prediction error (${res.status})`);
-        serverAwake = true;
-        trackAnalytics('predictions_run');
-        return payload;
     }
-    throw new Error('Forecast server is waking up. Please try again in a moment.');
+    return clientPhysicsEstimate(bundle, capacity, inverter);
 }
 
 function analyzeHourly(hourly, capacityKwp) {
