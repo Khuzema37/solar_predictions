@@ -648,11 +648,11 @@ function renderDashboard(payload, consumptionKwh) {
     const peakPowerKw = Math.max(0, Number(stats.peak?.energy || 0));
 
     // Hero card
-    setText('resultTotalKwh', `${fmt(payload.total_daily_kwh, 2)}`);
-    setText('resultSummaryLine', `Your ${fmt(capacity, 1)} kWp system is expected to generate approximately ${fmt(payload.total_daily_kwh, 1)} kWh on ${payload.date}.`);
+    setText('resultTotalKwh', `~${fmt(payload.total_daily_kwh, 2)}`);
+    setText('resultSummaryLine', `Your ${fmt(capacity, 1)} kWp system is expected to generate approximately ~${fmt(payload.total_daily_kwh, 1)} kWh on ${payload.date}.`);
     setText('weatherBadge', `${weatherDescription(Number(outlook.weather_code))} · ${fmt(outlook.max_temperature_c, 0)}°C`);
     setText('heroPeakHour', stats.peakHour);
-    setText('heroMaxPower', `${fmt(peakPowerKw, 2)} kW`);
+    setText('heroMaxPower', `~${fmt(peakPowerKw, 2)} kW`);
     setText('heroCapacity', `${fmt(capacity, 1)} kWp`);
     setText('weatherSummaryShort', `Clouds ${fmt(stats.avgCloud, 0)}% · Rain ${fmt(outlook.precipitation_mm, 1)} mm`);
 
@@ -660,11 +660,11 @@ function renderDashboard(payload, consumptionKwh) {
     const diff = payload.total_daily_kwh - latestConsumptionKwh;
     const cov = latestConsumptionKwh > 0 ? (payload.total_daily_kwh / latestConsumptionKwh) * 100 : 0;
 
-    setText('kpiGeneration', `${fmt(payload.total_daily_kwh, 2)} kWh`);
+    setText('kpiGeneration', `~${fmt(payload.total_daily_kwh, 2)} kWh`);
     setText('kpiGenerationNote', `~${fmt(cov, 0)}% of daily consumption`);
     setText('kpiConsumption', `${fmt(latestConsumptionKwh, 1)} kWh`);
-    setText('kpiBalance', `${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff), 2)} kWh`);
-    setText('kpiBalanceNote', diff >= 0 ? 'Theoretical daily surplus' : 'Expected grid energy needed');
+    setText('kpiBalance', `~${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff), 2)} kWh`);
+    setText('kpiBalanceNote', diff >= 0 ? 'Estimated daily surplus' : 'Estimated grid energy needed');
 
     const balIcon = byId('kpiBalanceIcon');
     if (balIcon) {
@@ -698,7 +698,7 @@ function renderDashboard(payload, consumptionKwh) {
                 icon: 'fa-chart-simple',
                 cls: 'badge-green',
                 title: 'Expected Production',
-                text: `${fmt(payload.total_daily_kwh, 2)} kWh forecasted (${fmt(payload.total_daily_kwh / Math.max(capacity, 0.1), 2)} kWh/kWp specific yield).`
+                text: `~${fmt(payload.total_daily_kwh, 2)} kWh forecasted (~${fmt(payload.total_daily_kwh / Math.max(capacity, 0.1), 2)} kWh/kWp specific yield).`
             },
             {
                 icon: 'fa-cloud',
@@ -717,8 +717,8 @@ function renderDashboard(payload, consumptionKwh) {
                 cls: diff >= 0 ? 'badge-green' : 'badge-amber',
                 title: 'Consumption Balance',
                 text: diff >= 0
-                    ? `Estimated coverage of ~${fmt(cov, 0)}% with a theoretical surplus of +${fmt(diff, 1)} kWh.`
-                    : `Estimated coverage of ~${fmt(cov, 0)}% with a deficit of ${fmt(Math.abs(diff), 1)} kWh.`
+                    ? `Estimated coverage of ~${fmt(cov, 0)}% with an estimated surplus of ~+${fmt(diff, 1)} kWh.`
+                    : `Estimated coverage of ~${fmt(cov, 0)}% with an estimated deficit of ~${fmt(Math.abs(diff), 1)} kWh.`
             }
         ];
         insightsEl.innerHTML = insights.map(it => `
