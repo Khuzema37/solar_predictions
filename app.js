@@ -187,12 +187,9 @@ function updateWeatherCard(date, payloadFallback = null) {
         setText('weatherCardDate', date);
         setText('weatherCardCondition', weatherDescription(code));
         setText('weatherCardTemp', `${fmt(maxTemp, 1)} °C`);
-        setText('weatherCardMinTemp', minTemp !== null ? `${fmt(minTemp, 1)} °C` : '-- °C');
         setText('weatherCardClouds', `${fmt(avgClouds, 0)}%`);
         setText('weatherCardPrecip', `${fmt(rain, 1)} mm`);
         setText('weatherCardIrradiance', `${fmt(peakGti, 0)} W/m²`);
-        setText('weatherCardWind', `${fmt(avgWind, 1)} km/h`);
-        setText('weatherCardHumidity', `${fmt(avgHum, 0)}%`);
 
         const impactEl = byId('weatherImpactSummary');
         if (impactEl) {
@@ -845,10 +842,8 @@ function renderDashboard(payload, consumptionKwh) {
     const cov = latestConsumptionKwh > 0 ? (payload.total_daily_kwh / latestConsumptionKwh) * 100 : 0;
 
     setText('kpiGeneration', `~${fmt(payload.total_daily_kwh, 2)} kWh`);
-    setText('kpiGenerationNote', `~${fmt(cov, 0)}% of daily consumption`);
     setText('kpiConsumption', `${fmt(latestConsumptionKwh, 1)} kWh`);
     setText('kpiBalance', `~${diff >= 0 ? '+' : '-'}${fmt(Math.abs(diff), 2)} kWh`);
-    setText('kpiBalanceNote', diff >= 0 ? 'Estimated daily surplus' : 'Estimated grid energy needed');
 
     const balIcon = byId('kpiBalanceIcon');
     if (balIcon) {
@@ -856,7 +851,6 @@ function renderDashboard(payload, consumptionKwh) {
     }
 
     setText('resultPeakWindow', stats.peakWindow);
-    setText('resultPeakNote', `Peak ~${fmt(peakPowerKw, 2)} kW at ${stats.peakHour}`);
     setText('guidancePeakWindow', `Peak: ${stats.peakWindow}`);
 
     // Status badge & surplus explanation
@@ -870,9 +864,6 @@ function renderDashboard(payload, consumptionKwh) {
             statusBadge.textContent = 'Grid-Assisted';
         }
     }
-    setText('surplusExplanation', diff >= 0
-        ? `Predicted daily generation exceeds configured consumption by ~${fmt(diff, 1)} kWh. Whether this surplus is exported, stored in batteries, or unused depends on your net-metering and battery setup.`
-        : `Predicted daily generation is ~${fmt(Math.abs(diff), 1)} kWh below configured consumption. Grid or battery supply will likely be needed to cover the difference.`);
 
     // Solar Insights (computed from real forecast data)
     const insightsEl = byId('solarInsightsList');
@@ -1852,6 +1843,17 @@ document.addEventListener('DOMContentLoaded', () => {
     wakeUpServer();
     syncThemeButtonUI();
     trackAnalytics('page_views');
+
+    // Add time update functionality for navbar time display
+    function updateCurrentTimeDisplay() {
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        setText('current_time_display', `${hours}:${minutes}`);
+    }
+    setInterval(updateCurrentTimeDisplay, 1000);
+    updateCurrentTimeDisplay();
+
     byId('themeToggleBtn')?.addEventListener('click', toggleTheme);
     byId('dayTabsScrollLeft')?.addEventListener('click', () => {
         byId('dayTabsContainer')?.scrollBy({ left: -240, behavior: 'smooth' });
@@ -1859,8 +1861,6 @@ document.addEventListener('DOMContentLoaded', () => {
     byId('dayTabsScrollRight')?.addEventListener('click', () => {
         byId('dayTabsContainer')?.scrollBy({ left: 240, behavior: 'smooth' });
     });
-
-
 
     document.querySelectorAll('.sidebar-item[data-view], .footer-nav-link[data-view]').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -2098,3 +2098,14 @@ document.addEventListener('DOMContentLoaded', () => {
         await applyAuthState();
     });
 });
+// Add time update functionality for current_time_display
+function updateCurrentTimeDisplay() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    setText('current_time_display', `${hours}:${minutes}`);
+}
+
+// Update time display every second
+const timeDisplayInterval = setInterval(updateCurrentTimeDisplay, 1000);
+updateCurrentTimeDisplay(); // Initial update

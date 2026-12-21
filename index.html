@@ -389,7 +389,6 @@
                                 </div>
                                 <p id="kpiGeneration" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh
                                 </p>
-                                <p id="kpiGenerationNote" class="text-xs text-gray-500 mt-1">--</p>
                             </div>
 
                             <div class="card p-4">
@@ -400,29 +399,25 @@
                                 </div>
                                 <p id="kpiConsumption" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh
                                 </p>
-                                <p id="kpiConsumptionNote" class="text-xs text-gray-500 mt-1">Configured household load
-                                </p>
                             </div>
 
                             <div class="card p-4">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-medium text-gray-500">Surplus / Deficit</span>
+                                    <span class="text-xs font-medium text-gray-500">Balance</span>
                                     <span id="kpiBalanceIcon" class="icon-badge badge-green w-8 h-8 text-xs"><i
                                             class="fa-solid fa-scale-balanced"></i></span>
                                 </div>
                                 <p id="kpiBalance" class="text-2xl font-bold text-gray-900 mt-2 tabular-nums">-- kWh</p>
-                                <p id="kpiBalanceNote" class="text-xs text-gray-500 mt-1">--</p>
                             </div>
 
                             <div class="card p-4">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-xs font-medium text-gray-500">Peak Power Window</span>
+                                    <span class="text-xs font-medium text-gray-500">Peak Window</span>
                                     <span class="icon-badge badge-amber w-8 h-8 text-xs"><i
                                             class="fa-solid fa-bolt"></i></span>
                                 </div>
                                 <p id="resultPeakWindow" class="text-xl font-bold text-gray-900 mt-2 tabular-nums">--
                                 </p>
-                                <p id="resultPeakNote" class="text-xs text-gray-500 mt-1">--</p>
                             </div>
                         </div>
 
@@ -493,14 +488,11 @@
                                 <div class="h-[210px]">
                                     <canvas id="genVsConsChart"></canvas>
                                 </div>
-                                <p id="surplusExplanation"
-                                    class="text-xs text-gray-500 mt-3 pt-3 border-t border-gray-100">--</p>
                             </div>
 
                             <div class="lg:col-span-6 card p-5 flex flex-col space-y-3">
                                 <div>
                                     <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
-                                    <p class="text-xs text-gray-500">Key takeaways for this day</p>
                                 </div>
                                 <div id="solarInsightsList" class="space-y-2.5 flex-1"></div>
                             </div>
@@ -541,31 +533,16 @@
                             <span id="weatherUpdatedLabel" class="text-[11px] text-gray-500 tabular-nums">Updated: --</span>
                         </div>
 
-                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">
                             <div class="sub-tile p-2.5">
                                 <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-temperature-high text-amber-500"></i> Max Temp</p>
                                 <p id="weatherCardTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
                                     -- °C</p>
                             </div>
                             <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-temperature-low text-blue-500"></i> Min Temp</p>
-                                <p id="weatherCardMinTemp"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- °C</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
                                 <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud text-slate-400"></i> Clouds</p>
                                 <p id="weatherCardClouds"
                                     class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-droplet text-sky-500"></i> Humidity</p>
-                                <p id="weatherCardHumidity"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-wind text-teal-500"></i> Wind</p>
-                                <p id="weatherCardWind" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
-                                    -- km/h</p>
                             </div>
                             <div class="sub-tile p-2.5">
                                 <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud-rain text-indigo-500"></i> Rain</p>
