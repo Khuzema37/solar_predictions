@@ -26,8 +26,8 @@ html.dark {
     --grid-line: rgba(165, 170, 201, 0.12);
 
     --text-primary: #f4f6fb;
-    --text-secondary: #a5aac9;
-    --text-muted: #7f85ab;
+    --text-secondary: #bcc1dc;
+    --text-muted: #9ca2c6;
 
     --accent: #f5a623;
     --accent-hover: #ffb84d;
@@ -1008,15 +1008,15 @@ html.dark tbody tr:hover {
 }
 
 .status-badge.low {
-    background: linear-gradient(135deg, rgba(64, 68, 112, 0.56) 0%, rgba(44, 47, 81, 0.48) 100%);
-    color: #fdf9f9;
-    border: 1px solid var(--border-color);
+    background: linear-gradient(135deg, rgba(72, 76, 124, 0.72) 0%, rgba(48, 52, 92, 0.68) 100%);
+    color: #f4f6fb;
+    border: 1px solid rgba(165, 170, 201, 0.28);
 }
 
 .status-badge.night {
-    background: linear-gradient(135deg, rgba(35, 38, 69, 0.72) 0%, rgba(27, 30, 56, 0.65) 100%);
-    color: #fdf9f9;
-    border: 1px solid var(--border-color);
+    background: linear-gradient(135deg, rgba(46, 50, 88, 0.86) 0%, rgba(32, 36, 68, 0.86) 100%);
+    color: #e4e8fa;
+    border: 1px solid rgba(165, 170, 201, 0.24);
 }
 
 .alert-banner {
@@ -1051,20 +1051,60 @@ html.dark tbody tr:hover {
 }
 
 /* ==================== THEME UTILITY OVERRIDES (INDIGO DARK DEFAULT) ==================== */
+html.dark .text-black,
 html.dark .text-gray-900,
-html.dark .text-gray-800 {
+html.dark .text-gray-800,
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
     color: var(--text-primary) !important;
 }
 
 html.dark .text-gray-700,
-html.dark .text-slate-700 {
-    color: #d6daee !important;
+html.dark .text-slate-700,
+html.dark .text-gray-300,
+html.dark strong {
+    color: #e2e6f7 !important;
 }
 
 html.dark .text-gray-600,
 html.dark .text-gray-500,
-html.dark .text-gray-400 {
+html.dark .text-gray-400,
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
     color: var(--text-secondary) !important;
+}
+
+html.dark table th {
+    color: #e2e6f7 !important;
+}
+
+html.dark table td {
+    color: var(--text-primary);
+}
+
+html.dark .status-badge.low {
+    color: #f4f6fb !important;
+}
+
+html.dark .status-badge.night {
+    color: #e4e8fa !important;
+}
+
+html.dark .status-badge.peak {
+    color: #ffd88a !important;
+}
+
+html.dark .status-badge.active {
+    color: #b7e2c5 !important;
+}
+
+html.dark .status-badge.info {
+    color: #b5d5fa !important;
+}
+
+html.dark .status-badge.danger {
+    color: #ffc2c2 !important;
 }
 
 html.dark .text-emerald-700,
