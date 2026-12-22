@@ -1264,6 +1264,7 @@ function renderDashboard(payload, consumptionKwh) {
 
     byId('guestEmptyState')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.add('hidden');
+    byId('expectedGenHeroCard')?.classList.remove('hidden');
     byId('overviewCard')?.classList.remove('hidden');
     byId('forecastFolderGroup')?.classList.remove('standalone');
     const resultsEl = byId('dashboardResults');
@@ -1426,6 +1427,7 @@ function resetDashboardLoading() {
     }
     byId('loadingDashboardState')?.classList.remove('hidden');
     byId('guestEmptyState')?.classList.add('hidden');
+    byId('expectedGenHeroCard')?.classList.add('hidden');
     byId('overviewCard')?.classList.add('hidden');
     byId('forecastFolderGroup')?.classList.add('standalone');
     byId('dashboardResults')?.classList.add('hidden');
@@ -2086,6 +2088,7 @@ async function applyAuthState() {
 
         byId('alertsSection')?.classList.add('hidden');
         byId('dashboardResults')?.classList.add('hidden');
+        byId('expectedGenHeroCard')?.classList.add('hidden');
         byId('overviewCard')?.classList.add('hidden');
         byId('forecastFolderGroup')?.classList.add('standalone');
         byId('loadingDashboardState')?.classList.add('hidden');

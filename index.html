@@ -22,7 +22,7 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261222-indigo5">
+    <link rel="stylesheet" href="style.css?v=20261222-team1">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -364,8 +364,47 @@
                         </div>
 
 
+                        <!-- Section C: Main Prediction Hero Card (Expected Daily Generation above chart) -->
+                        <div id="expectedGenHeroCard" class="hidden hero-card p-5 sm:p-6 mt-4">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div class="space-y-1.5">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span
+                                            class="text-xs font-semibold uppercase tracking-wider text-gray-500">Expected
+                                            Daily Generation</span>
+                                        <span id="heroForecastDate" class="status-badge low tabular-nums">--</span>
+                                        <span id="weatherBadge" class="status-badge active">--</span>
+                                    </div>
+                                    <div class="flex items-baseline gap-2">
+                                        <span id="resultTotalKwh"
+                                            class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
+                                        <span class="text-lg font-semibold text-[#f5a623]">kWh</span>
+                                    </div>
+                                    <p id="resultSummaryLine" class="text-sm text-gray-600">--</p>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full sm:w-auto">
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Peak Time</p>
+                                        <p id="heroPeakHour"
+                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--</p>
+                                    </div>
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Max Power</p>
+                                        <p id="heroMaxPower"
+                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kW</p>
+                                    </div>
+                                    <div class="sub-tile px-3.5 py-2.5">
+                                        <p class="text-[11px] text-gray-500">Capacity</p>
+                                        <p id="heroCapacity"
+                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kWp</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Seamless Overview Chart Card (merges with active day tab above) -->
-                        <div id="overviewCard" class="hidden overview-card">
+                        <div id="overviewCard" class="hidden overview-card mt-4">
                             <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
                                 <div class="flex flex-wrap items-center gap-2.5 min-w-0">
                                     <h3 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">Overview
@@ -439,45 +478,6 @@
 
                     <!-- ==================== DASHBOARD RESULTS ==================== -->
                     <div id="dashboardResults" class="hidden space-y-5">
-
-                        <!-- Section C: Main Prediction Hero Card -->
-                        <div class="hero-card p-5 sm:p-6">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <div class="space-y-1.5">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span
-                                            class="text-xs font-semibold uppercase tracking-wider text-gray-500">Expected
-                                            Daily Generation</span>
-                                        <span id="heroForecastDate" class="status-badge low tabular-nums">--</span>
-                                        <span id="weatherBadge" class="status-badge active">--</span>
-                                    </div>
-                                    <div class="flex items-baseline gap-2">
-                                        <span id="resultTotalKwh"
-                                            class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
-                                        <span class="text-lg font-semibold text-[#f5a623]">kWh</span>
-                                    </div>
-                                    <p id="resultSummaryLine" class="text-sm text-gray-600">--</p>
-                                </div>
-
-                                <div class="grid grid-cols-3 gap-2.5 sm:gap-3.5 w-full sm:w-auto">
-                                    <div class="sub-tile px-3.5 py-2.5">
-                                        <p class="text-[11px] text-gray-500">Peak Time</p>
-                                        <p id="heroPeakHour"
-                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">--</p>
-                                    </div>
-                                    <div class="sub-tile px-3.5 py-2.5">
-                                        <p class="text-[11px] text-gray-500">Max Power</p>
-                                        <p id="heroMaxPower"
-                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kW</p>
-                                    </div>
-                                    <div class="sub-tile px-3.5 py-2.5">
-                                        <p class="text-[11px] text-gray-500">Capacity</p>
-                                        <p id="heroCapacity"
-                                            class="text-sm font-bold text-gray-900 mt-0.5 tabular-nums">-- kWp</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
 
                         <!-- Section D: 4 Compact KPI Cards -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -947,36 +947,59 @@
                                 degradation, and local weather forecast error.</span>
                         </div>
                     </div>
-                    <div class="card p-6 space-y-4">
+                    <div class="card team-section-card p-6 sm:p-8 space-y-6">
                         <div>
-                            <h3 class="text-base font-semibold text-gray-900">Development Team</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Islamia University of Bahawalpur</p>
+                            <h3 class="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Development Team</h3>
+                            <p class="text-xs sm:text-sm text-gray-500 mt-1">Islamia University of Bahawalpur</p>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                            <div class="sub-tile p-4 flex items-center gap-3.5">
-                                <img class="w-11 h-11 rounded-full shrink-0" alt="Khuzema Qayyum"
-                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%2316A34A'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EKQ%3C/text%3E%3C/svg%3E">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-gray-900 truncate">Khuzema Qayyum</p>
-                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                        <div class="team-badges-stage">
+                            <!-- Khuzema Qayyum (Emerald) -->
+                            <article class="team-badge-card team-badge-emerald team-badge-left">
+                                <div class="team-badge-header">
+                                    <span class="team-badge-slot" aria-hidden="true"></span>
                                 </div>
-                            </div>
-                            <div class="sub-tile p-4 flex items-center gap-3.5">
-                                <img class="w-11 h-11 rounded-full shrink-0" alt="Muhammad Ahmad"
-                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%233B82F6'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EMA%3C/text%3E%3C/svg%3E">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-gray-900 truncate">Muhammad Ahmad</p>
-                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                                <div class="team-badge-body">
+                                    <div class="team-badge-frame">
+                                        <div class="team-badge-avatar">
+                                            <span>KQ</span>
+                                        </div>
+                                        <h4 class="team-badge-name">Khuzema Qayyum</h4>
+                                        <p class="team-badge-role">Department of Artificial<br>Intelligence</p>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="sub-tile p-4 flex items-center gap-3.5">
-                                <img class="w-11 h-11 rounded-full shrink-0" alt="Aziz ur Rehman"
-                                    src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' rx='48' fill='%23F59E0B'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='Inter,Arial,sans-serif' font-size='34' font-weight='700'%3EAR%3C/text%3E%3C/svg%3E">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-gray-900 truncate">Aziz ur Rehman</p>
-                                    <p class="text-xs text-gray-500">Department of Artificial Intelligence</p>
+                            </article>
+
+                            <!-- Muhammad Ahmad (Royal Blue) -->
+                            <article class="team-badge-card team-badge-blue team-badge-center">
+                                <div class="team-badge-header">
+                                    <span class="team-badge-slot" aria-hidden="true"></span>
                                 </div>
-                            </div>
+                                <div class="team-badge-body">
+                                    <div class="team-badge-frame">
+                                        <div class="team-badge-avatar">
+                                            <span>MA</span>
+                                        </div>
+                                        <h4 class="team-badge-name">Muhammad Ahmad</h4>
+                                        <p class="team-badge-role">Department of Artificial<br>Intelligence</p>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <!-- Aziz ur Rehman (Amber) -->
+                            <article class="team-badge-card team-badge-amber team-badge-right">
+                                <div class="team-badge-header">
+                                    <span class="team-badge-slot" aria-hidden="true"></span>
+                                </div>
+                                <div class="team-badge-body">
+                                    <div class="team-badge-frame">
+                                        <div class="team-badge-avatar">
+                                            <span>AR</span>
+                                        </div>
+                                        <h4 class="team-badge-name">Aziz ur Rehman</h4>
+                                        <p class="team-badge-role">Department of Artificial<br>Intelligence</p>
+                                    </div>
+                                </div>
+                            </article>
                         </div>
                     </div>
                 </section>
@@ -1193,7 +1216,7 @@
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script type="module" src="app.js?v=20261222-pastonly1"></script>
+    <script type="module" src="app.js?v=20261222-layout1"></script>
 </body>
 
 </html>
