@@ -11,7 +11,7 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#16A34A">
+    <meta name="theme-color" content="#1f2242">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,13 +22,17 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css?v=20261220-saas">
+    <link rel="stylesheet" href="style.css?v=20261222-indigo">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-        if (localStorage.getItem('solar_theme') === 'dark') {
+        if (localStorage.getItem('solar_theme') === 'light') {
+            document.documentElement.classList.add('light');
+            document.documentElement.classList.remove('dark');
+        } else {
             document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
         }
     </script>
 </head>
@@ -60,7 +64,7 @@
             <div
                 class="sidebar-brand h-[60px] px-4 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0">
                 <a href="#" id="brandLink" class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-[#16A34A] text-white flex items-center justify-center shrink-0">
+                    <span class="w-8 h-8 rounded-lg bg-[#f5a623] text-[#181a30] flex items-center justify-center shrink-0 shadow-sm">
                         <i class="fa-solid fa-sun text-sm"></i>
                     </span>
                     <div class="sidebar-brand-text min-w-0">
@@ -146,7 +150,7 @@
                     <div class="space-y-2">
                         <div class="sidebar-footer-user flex items-center gap-2.5 px-2 py-1.5 rounded-lg bg-gray-100">
                             <span id="sidebarUserAvatar"
-                                class="w-7 h-7 rounded-full bg-[#16A34A] text-white text-xs font-bold flex items-center justify-center shrink-0">U</span>
+                                class="w-7 h-7 rounded-full bg-[#f5a623] text-[#181a30] text-xs font-bold flex items-center justify-center shrink-0">U</span>
                             <div class="sidebar-user-meta min-w-0 flex-1">
                                 <p id="navUsername" class="text-xs font-semibold text-gray-900 truncate">--</p>
                                 <p id="navUserRole" class="text-[10px] text-gray-500 capitalize">User</p>
@@ -185,8 +189,8 @@
 
                 <div class="flex items-center gap-2 shrink-0">
                     <span
-                        class="hidden md:inline-flex items-center gap-1.5 text-xs text-gray-500 px-2.5 py-1 rounded-full bg-gray-100">
-                        <i class="fa-solid fa-location-dot text-[#16A34A] text-[11px]"></i>
+                        class="hidden md:inline-flex items-center gap-1.5 text-xs text-gray-500 px-2.5 py-1 rounded-full bg-gray-100 border border-gray-200">
+                        <i class="fa-solid fa-location-dot text-[#f5a623] text-[11px]"></i>
                         <span>Bahawalpur</span>
                         <span class="text-gray-400">&middot;</span>
                         <span id="current_time_display" class="tabular-nums">--:--</span>
@@ -240,32 +244,11 @@
                         </div>
                     </div>
 
-                    <!-- Day Selector Bar (History + Today + Future) -->
-                    <div id="loggedInDayBar" class="flex flex-wrap items-center justify-between gap-2.5">
-                        <div
-                            class="w-full sm:w-auto max-w-full sm:max-w-[660px] flex items-center gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
-                            <button type="button" id="dayTabsScrollLeft"
-                                class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center"
-                                aria-label="Scroll days left" title="Previous days">
-                                <i class="fa-solid fa-chevron-left text-[11px]"></i>
-                            </button>
-                            <div id="dayTabsContainer"
-                                class="flex-1 min-w-0 flex flex-nowrap overflow-x-auto no-scrollbar gap-1 scroll-smooth">
-                            </div>
-                            <button type="button" id="dayTabsScrollRight"
-                                class="btn-secondary w-7 h-8 shrink-0 flex items-center justify-center"
-                                aria-label="Scroll days right" title="Next days">
-                                <i class="fa-solid fa-chevron-right text-[11px]"></i>
-                            </button>
-                        </div>
-                        <p id="loggedInSystemSummary" class="text-xs text-gray-500 font-medium"></p>
-                    </div>
-
                     <!-- Guest System Configuration Card (Shown only when signed out) -->
                     <div id="guestSystemCard" class="card p-5">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <div class="flex items-center gap-2.5">
-                                <span class="icon-badge badge-green"><i class="fa-solid fa-sliders"></i></span>
+                                <span class="icon-badge badge-amber"><i class="fa-solid fa-sliders"></i></span>
                                 <div>
                                     <h3 class="text-sm font-semibold text-gray-900">Configure Your Solar System</h3>
                                     <p class="text-xs text-gray-500">Enter your specs to forecast today, tomorrow, or
@@ -304,9 +287,63 @@
                         <p id="guestErrorMsg" class="text-xs text-red-600 mt-2.5"></p>
                     </div>
 
+                    <!-- Folder Day Tabs + Seamless Overview Chart Card -->
+                    <div id="forecastFolderGroup" class="forecast-folder-group standalone">
+                        <div id="loggedInDayBar" class="flex flex-col w-full">
+                            <div class="day-tab-system-row">
+                                <p id="loggedInSystemSummary" class="text-xs text-gray-500 font-medium"></p>
+                            </div>
+                            <div class="day-tabs-bar">
+                                <button type="button" id="dayTabsScrollLeft"
+                                    class="day-tabs-scroll-btn left"
+                                    aria-label="Scroll days left" title="Previous days">
+                                    <i class="fa-solid fa-chevron-left text-[11px]"></i>
+                                </button>
+                                <div id="dayTabsContainer" class="day-tabs-scroll no-scrollbar"></div>
+                                <button type="button" id="dayTabsScrollRight"
+                                    class="day-tabs-scroll-btn right"
+                                    aria-label="Scroll days right" title="Next days">
+                                    <i class="fa-solid fa-chevron-right text-[11px]"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Seamless Overview Chart Card (merges with active day tab above) -->
+                        <div id="overviewCard" class="hidden overview-card">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+                                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                                    <h3 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">Overview</h3>
+                                    <span id="hourlyPeakBadge" class="status-badge peak tabular-nums hidden">Peak: --</span>
+                                    <span id="hourlyChartSubtitle" class="text-xs text-gray-500 hidden sm:inline">Predicted energy per hour (kWh, PKT)</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="seg-toggle" role="group" aria-label="Chart unit toggle">
+                                        <button type="button" id="unitToggleKwh" class="seg-btn active">kWh</button>
+                                        <button type="button" id="unitToggleKw" class="seg-btn">kW</button>
+                                    </div>
+                                    <button type="button" id="exportExcelBtn"
+                                        class="btn-secondary px-3 py-1.5 text-xs flex items-center gap-1.5">
+                                        <i class="fa-solid fa-download"></i>
+                                        <span class="hidden sm:inline">Export</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="overview-chart-inner">
+                                <div id="hourlyHeaderStrip" class="hourly-header-strip no-scrollbar" aria-label="Hourly solar forecast strip"></div>
+                                <div class="relative w-full h-[250px] sm:h-[268px]">
+                                    <canvas id="hourlyYieldChart"></canvas>
+                                </div>
+                                <div id="overviewHatchSummary" class="overview-hatch-strip">
+                                    <span class="overview-hatch-pill"><i class="fa-solid fa-sun text-[#f5a623]"></i> Peak: --</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Guest Waiting State -->
                     <div id="guestEmptyState" class="card p-10 text-center">
-                        <div class="w-11 h-11 rounded-xl badge-green flex items-center justify-center mx-auto mb-3">
+                        <div class="w-11 h-11 rounded-xl badge-amber flex items-center justify-center mx-auto mb-3">
                             <i class="fa-solid fa-solar-panel text-lg"></i>
                         </div>
                         <p class="text-sm font-semibold text-gray-900">Ready to generate your solar forecast</p>
@@ -354,7 +391,7 @@
                                     <div class="flex items-baseline gap-2">
                                         <span id="resultTotalKwh"
                                             class="text-4xl sm:text-5xl font-bold tracking-tight text-gray-900 tabular-nums">--</span>
-                                        <span class="text-lg font-semibold text-[#16A34A]">kWh</span>
+                                        <span class="text-lg font-semibold text-[#f5a623]">kWh</span>
                                     </div>
                                     <p id="resultSummaryLine" class="text-sm text-gray-600">--</p>
                                 </div>
@@ -421,36 +458,9 @@
                             </div>
                         </div>
 
-                        <!-- Section E: Hourly Generation Chart + Table -->
+                        <!-- Section E & F: Hourly Breakdown Table + Generation vs. Consumption -->
                         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                             <div class="lg:col-span-7 card p-5 flex flex-col">
-                                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                                    <div>
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <h3 class="text-sm font-semibold text-gray-900">Hourly Generation</h3>
-                                            <span id="hourlyPeakBadge" class="status-badge peak tabular-nums hidden">Peak: --</span>
-                                        </div>
-                                        <p id="hourlyChartSubtitle" class="text-xs text-gray-500">Predicted energy per
-                                            hour (kWh, PKT)</p>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <div class="inline-flex bg-gray-100 p-0.5 rounded-lg border border-gray-200"
-                                            role="group" aria-label="Chart unit toggle">
-                                            <button type="button" id="unitToggleKwh" class="seg-btn active">kWh</button>
-                                            <button type="button" id="unitToggleKw" class="seg-btn">kW</button>
-                                        </div>
-                                        <button type="button" id="exportExcelBtn"
-                                            class="btn-secondary px-2.5 py-1.5 text-xs">
-                                            <i class="fa-solid fa-download mr-1"></i> Export
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="flex-1 min-h-[260px] h-[270px]">
-                                    <canvas id="hourlyYieldChart"></canvas>
-                                </div>
-                            </div>
-
-                            <div class="lg:col-span-5 card p-5 flex flex-col">
                                 <div class="flex items-center justify-between mb-3">
                                     <div>
                                         <h3 class="text-sm font-semibold text-gray-900">Hourly Breakdown</h3>
@@ -473,11 +483,8 @@
                                     </table>
                                 </div>
                             </div>
-                        </div>
 
-                        <!-- Section F & G: Generation vs Consumption + Solar Insights -->
-                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                            <div class="lg:col-span-6 card p-5 flex flex-col">
+                            <div class="lg:col-span-5 card p-5 flex flex-col">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                     <div>
                                         <h3 class="text-sm font-semibold text-gray-900">Generation vs. Consumption</h3>
@@ -485,17 +492,18 @@
                                     </div>
                                     <span id="guidanceStatusBadge" class="status-badge active">--</span>
                                 </div>
-                                <div class="h-[210px]">
+                                <div class="flex-1 min-h-[230px] h-[250px]">
                                     <canvas id="genVsConsChart"></canvas>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="lg:col-span-6 card p-5 flex flex-col space-y-3">
-                                <div>
-                                    <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
-                                </div>
-                                <div id="solarInsightsList" class="space-y-2.5 flex-1"></div>
+                        <!-- Section G: Solar Insights -->
+                        <div class="card p-5 flex flex-col space-y-3">
+                            <div>
+                                <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
                             </div>
+                            <div id="solarInsightsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
                         </div>
 
                         <!-- Section H: Appliance Scheduling Recommendations -->
@@ -1179,7 +1187,7 @@
         })();
     </script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script type="module" src="app.js?v=20261220-saas"></script>
+    <script type="module" src="app.js?v=20261222-indigo"></script>
 </body>
 
 </html>

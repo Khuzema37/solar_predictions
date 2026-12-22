@@ -671,24 +671,101 @@ async function evaluateAlerts(capacity, inverter, alertsEnabled = true) {
 // ------------------------------------------
 // 4. DASHBOARD RENDERING
 // ------------------------------------------
+function formatShortDayLabel(dateStr, offset) {
+    if (offset === -1) return 'Yesterday';
+    if (offset === 0) return 'Today';
+    if (offset === 1) return 'Tomorrow';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(dt);
+}
+
+function formatHour12(hour) {
+    const h = Number(hour) % 24;
+    if (h === 0) return '12 AM';
+    if (h === 12) return '12 PM';
+    return h < 12 ? `${h} AM` : `${h - 12} PM`;
+}
+
+function hourlyConditionIcon(irradiance, cloud, hour) {
+    const isDay = irradiance >= 40 || (hour >= 7 && hour <= 17 && irradiance >= 15);
+    if (!isDay) {
+        return cloud >= 70 ? '☁️' : '🌙';
+    }
+    if (cloud >= 75) return '☁️';
+    if (cloud >= 35) return '⛅';
+    return '☀️';
+}
+
+function buildSolarColor(ratio) {
+    // 0.0 -> slate-teal (#3b5d7a / #3c6e7c), 0.38 -> sage (#7fae8e), 0.72 -> warm gold (#c99b52), 1.0 -> solar amber (#f5a623)
+    const t = Math.max(0, Math.min(1, ratio));
+    const stops = [
+        { p: 0.0, r: 59, g: 93, b: 122 },
+        { p: 0.28, r: 60, g: 110, b: 124 },
+        { p: 0.52, r: 127, g: 174, b: 142 },
+        { p: 0.78, r: 201, g: 155, b: 82 },
+        { p: 1.0, r: 245, g: 166, b: 35 }
+    ];
+    for (let i = 0; i < stops.length - 1; i++) {
+        const a = stops[i];
+        const b = stops[i + 1];
+        if (t >= a.p && t <= b.p) {
+            const local = (t - a.p) / (b.p - a.p);
+            const r = Math.round(a.r + (b.r - a.r) * local);
+            const g = Math.round(a.g + (b.g - a.g) * local);
+            const bl = Math.round(a.b + (b.b - a.b) * local);
+            return [r, g, bl];
+        }
+    }
+    return [245, 166, 35];
+}
+
+function renderHourlyHeaderStrip(hourly, peakIdx, isKw) {
+    const strip = byId('hourlyHeaderStrip');
+    if (!strip) return;
+    if (!hourly || !hourly.length) {
+        strip.replaceChildren();
+        return;
+    }
+    const peakHourInt = peakIdx >= 0 ? Number(hourly[peakIdx].time.slice(11, 13)) : -1;
+    const sampled = [];
+    for (let i = 0; i < hourly.length; i += 2) {
+        sampled.push({ row: hourly[i], idx: i });
+    }
+    strip.innerHTML = sampled.slice(0, 12).map(({ row, idx }) => {
+        const hr = Number(row.time.slice(11, 13));
+        const val = Math.max(0, Number(row.predicted_energy_kwh || 0));
+        const icon = hourlyConditionIcon(Number(row.irradiance_w_m2 || 0), Number(row.cloud_cover_pct || 0), hr);
+        const isPeakSlot = peakHourInt >= 0 && Math.abs(hr - peakHourInt) <= 1;
+        const valLabel = isKw ? `${fmt(val, 1)}kW` : `${fmt(val, 1)}`;
+        return `
+            <div class="hourly-strip-item ${isPeakSlot ? 'is-peak' : ''}" title="${escapeHtml(row.time.slice(11, 16))} PKT · GTI ${fmt(row.irradiance_w_m2, 0)} W/m² · ~${fmt(val, 2)} ${isKw ? 'kW' : 'kWh'}">
+                <span class="hourly-strip-time">${formatHour12(hr)}</span>
+                <span class="hourly-strip-icon" aria-hidden="true">${icon}</span>
+                <span class="hourly-strip-val">${valLabel}</span>
+            </div>
+        `;
+    }).join('');
+}
+
 function renderChart(hourly) {
     const canvas = byId('hourlyYieldChart');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (yieldChartInstance) yieldChartInstance.destroy();
 
-    const isDark = document.documentElement.classList.contains('dark');
-    const tickColor = isDark ? '#94A3B8' : '#64748B';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
-    const lineColor = isDark ? '#22C55E' : '#16A34A';
-    const fillColor = isDark ? 'rgba(34, 197, 94, 0.15)' : 'rgba(22, 163, 74, 0.12)';
+    const isLight = document.documentElement.classList.contains('light');
+    const tickColor = isLight ? '#535a80' : '#a5aac9';
+    const gridColor = isLight ? 'rgba(46, 49, 84, 0.10)' : 'rgba(165, 170, 201, 0.12)';
+    const fadeBottomColor = isLight ? 'rgba(226, 231, 245, 0.92)' : 'rgba(29, 32, 59, 0.92)';
 
     const isKw = chartUnit === 'kw';
     setText('hourlyChartSubtitle', isKw
         ? 'Average hourly power output (kW = kWh / 1 h, PKT)'
         : 'Predicted energy per hour (kWh, PKT)');
 
-    const dataVals = hourly.map(r => Number(r.predicted_energy_kwh || 0));
+    const dataVals = hourly.map(r => Math.max(0, Number(r.predicted_energy_kwh || 0)));
     const peakVal = Math.max(...dataVals, 0);
     const peakIdx = peakVal > 0 ? dataVals.indexOf(peakVal) : -1;
     const peakBadge = byId('hourlyPeakBadge');
@@ -701,25 +778,95 @@ function renderChart(hourly) {
         }
     }
 
+    renderHourlyHeaderStrip(hourly, peakIdx, isKw);
+
+    // Update diagonal-hatched bottom summary strip
+    const hatchEl = byId('overviewHatchSummary');
+    if (hatchEl && latestPrediction) {
+        const cap = Number(latestPrediction.system?.capacity_kwp || 5.0);
+        const stats = analyzeHourly(hourly, cap);
+        const rain = Number(latestPrediction.outlook?.precipitation_mm ?? 0);
+        hatchEl.innerHTML = `
+            <span class="overview-hatch-pill"><i class="fa-solid fa-sun text-[#f5a623]"></i> Peak: ${escapeHtml(stats.peakWindow)}</span>
+            <span class="overview-hatch-pill"><i class="fa-solid fa-cloud text-[#7fae8e]"></i> Clouds: ${fmt(stats.avgCloud, 0)}%</span>
+            <span class="overview-hatch-pill"><i class="fa-solid fa-droplet text-[#5ea0e6]"></i> Rain: ${fmt(rain, 1)} mm</span>
+        `;
+    }
+
+    // Dynamic horizontal multi-stop gradient (gold/amber peak -> sage transition -> cool slate-teal night/low)
+    const getHorizontalGradient = (chart, alpha = 1) => {
+        const { ctx: c, chartArea } = chart;
+        if (!chartArea) return `rgba(245, 166, 35, ${alpha})`;
+        const grad = c.createLinearGradient(chartArea.left, 0, chartArea.right, 0);
+        const count = Math.max(1, dataVals.length - 1);
+        const maxRef = Math.max(peakVal, 0.1);
+        for (let i = 0; i < dataVals.length; i++) {
+            const stopPos = i / count;
+            const ratio = Math.pow(dataVals[i] / maxRef, 0.78);
+            const [r, g, b] = buildSolarColor(ratio);
+            grad.addColorStop(stopPos, `rgba(${r}, ${g}, ${b}, ${alpha})`);
+        }
+        return grad;
+    };
+
+    const verticalFadePlugin = {
+        id: 'solarVerticalFade',
+        afterDatasetsDraw(chart) {
+            const { ctx: c, chartArea } = chart;
+            if (!chartArea) return;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta?.data?.length) return;
+            c.save();
+            // Build clipping path under spline curve
+            c.beginPath();
+            const first = meta.data[0];
+            c.moveTo(first.x, chartArea.bottom);
+            for (let i = 0; i < meta.data.length; i++) {
+                const p = meta.data[i];
+                if (i === 0) {
+                    c.lineTo(p.x, p.y);
+                } else {
+                    const prev = meta.data[i - 1];
+                    const cpX = (prev.x + p.x) / 2;
+                    c.bezierCurveTo(cpX, prev.y, cpX, p.y, p.x, p.y);
+                }
+            }
+            const last = meta.data[meta.data.length - 1];
+            c.lineTo(last.x, chartArea.bottom);
+            c.closePath();
+            c.clip();
+
+            // Apply smooth vertical fade-down into inner chart backdrop
+            const vGrad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            vGrad.addColorStop(0.0, 'rgba(29, 32, 59, 0.0)');
+            vGrad.addColorStop(0.62, isLight ? 'rgba(226, 231, 245, 0.20)' : 'rgba(29, 32, 59, 0.22)');
+            vGrad.addColorStop(1.0, fadeBottomColor);
+            c.fillStyle = vGrad;
+            c.fillRect(chartArea.left, chartArea.top, chartArea.width, chartArea.height);
+            c.restore();
+        }
+    };
+
     yieldChartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: hourly.map(r => r.time.slice(11, 16)),
+            labels: hourly.map(r => formatHour12(Number(r.time.slice(11, 13)))),
             datasets: [{
                 label: isKw ? 'Avg Power (kW)' : 'Energy (kWh)',
                 data: dataVals,
-                borderColor: lineColor,
-                backgroundColor: fillColor,
-                borderWidth: 2.25,
-                fill: true,
-                tension: 0.32,
-                pointRadius: dataVals.map((v, i) => (i === peakIdx ? 6 : 2)),
+                borderColor: context => getHorizontalGradient(context.chart, 0.96),
+                backgroundColor: context => getHorizontalGradient(context.chart, isLight ? 0.42 : 0.62),
+                borderWidth: 2.5,
+                fill: 'origin',
+                tension: 0.42,
+                pointRadius: dataVals.map((_, i) => (i === peakIdx ? 5 : 0)),
                 pointHoverRadius: 6,
                 pointBorderWidth: dataVals.map((_, i) => (i === peakIdx ? 2 : 0)),
-                pointBorderColor: dataVals.map((_, i) => (i === peakIdx ? (isDark ? '#182437' : '#FFFFFF') : lineColor)),
-                pointBackgroundColor: dataVals.map((_, i) => (i === peakIdx ? '#F59E0B' : lineColor))
+                pointBorderColor: isLight ? '#ffffff' : '#1d203b',
+                pointBackgroundColor: '#f5a623'
             }]
         },
+        plugins: [verticalFadePlugin],
         options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -727,11 +874,18 @@ function renderChart(hourly) {
             plugins: {
                 legend: { display: false },
                 tooltip: {
+                    backgroundColor: isLight ? 'rgba(28, 32, 64, 0.94)' : 'rgba(27, 30, 58, 0.95)',
+                    titleColor: '#f4f6fb',
+                    bodyColor: '#d6daee',
+                    borderColor: 'rgba(165, 170, 201, 0.24)',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 10,
                     callbacks: {
                         title: items => {
                             const idx = items[0]?.dataIndex ?? -1;
-                            const label = items[0]?.label || '';
-                            return idx === peakIdx ? `${label} PKT · ★ Peak Hour` : `${label} PKT`;
+                            const rawTime = hourly[idx]?.time?.slice(11, 16) || items[0]?.label || '';
+                            return idx === peakIdx ? `${rawTime} PKT · ★ Peak Hour` : `${rawTime} PKT`;
                         },
                         label: c => {
                             const val = c.parsed.y;
@@ -750,14 +904,15 @@ function renderChart(hourly) {
             scales: {
                 x: {
                     grid: { display: false },
-                    ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+                    ticks: { color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, font: { size: 11 } },
                     title: { display: false }
                 },
                 y: {
                     beginAtZero: true,
-                    grid: { color: gridColor },
-                    ticks: { color: tickColor },
-                    title: { display: true, text: isKw ? 'kW' : 'kWh', color: tickColor }
+                    grid: { color: gridColor, drawTicks: false },
+                    border: { display: false },
+                    ticks: { color: tickColor, padding: 8, font: { size: 11 } },
+                    title: { display: true, text: isKw ? 'kW' : 'kWh', color: tickColor, font: { size: 11 } }
                 }
             }
         }
@@ -770,9 +925,9 @@ function renderGenVsConsChart(generationKwh, consumptionKwh) {
     const ctx = canvas.getContext('2d');
     if (genVsConsChartInstance) genVsConsChartInstance.destroy();
 
-    const isDark = document.documentElement.classList.contains('dark');
-    const tickColor = isDark ? '#94A3B8' : '#64748B';
-    const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+    const isLight = document.documentElement.classList.contains('light');
+    const tickColor = isLight ? '#535a80' : '#a5aac9';
+    const gridColor = isLight ? 'rgba(46, 49, 84, 0.10)' : 'rgba(165, 170, 201, 0.12)';
     const diff = generationKwh - consumptionKwh;
 
     genVsConsChartInstance = new Chart(ctx, {
@@ -781,9 +936,9 @@ function renderGenVsConsChart(generationKwh, consumptionKwh) {
             labels: ['Predicted Solar', 'Daily Usage', diff >= 0 ? 'Estimated Surplus' : 'Estimated Deficit'],
             datasets: [{
                 data: [generationKwh, consumptionKwh, Math.abs(diff)],
-                backgroundColor: ['#16A34A', '#3B82F6', diff >= 0 ? '#22C55E' : '#F59E0B'],
-                borderRadius: 8,
-                maxBarThickness: 56
+                backgroundColor: ['#f5a623', '#3c6e7c', diff >= 0 ? '#7fae8e' : '#f26d6d'],
+                borderRadius: 10,
+                maxBarThickness: 58
             }]
         },
         options: {
@@ -791,11 +946,19 @@ function renderGenVsConsChart(generationKwh, consumptionKwh) {
             maintainAspectRatio: false,
             plugins: {
                 legend: { display: false },
-                tooltip: { callbacks: { label: c => `~${fmt(c.parsed.y, 2)} kWh` } }
+                tooltip: {
+                    backgroundColor: isLight ? 'rgba(28, 32, 64, 0.94)' : 'rgba(27, 30, 58, 0.95)',
+                    titleColor: '#f4f6fb',
+                    bodyColor: '#d6daee',
+                    borderColor: 'rgba(165, 170, 201, 0.24)',
+                    borderWidth: 1,
+                    cornerRadius: 10,
+                    callbacks: { label: c => `~${fmt(c.parsed.y, 2)} kWh` }
+                }
             },
             scales: {
-                x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
-                y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor }, title: { display: true, text: 'kWh', color: tickColor } }
+                x: { grid: { display: false }, border: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+                y: { beginAtZero: true, grid: { color: gridColor, drawTicks: false }, border: { display: false }, ticks: { color: tickColor, padding: 6 }, title: { display: true, text: 'kWh', color: tickColor } }
             }
         }
     });
@@ -967,8 +1130,11 @@ function renderDashboard(payload, consumptionKwh) {
 
     byId('guestEmptyState')?.classList.add('hidden');
     byId('loadingDashboardState')?.classList.add('hidden');
+    byId('overviewCard')?.classList.remove('hidden');
+    byId('forecastFolderGroup')?.classList.remove('standalone');
     const resultsEl = byId('dashboardResults');
     if (resultsEl) resultsEl.classList.remove('hidden');
+    buildDayTabs();
 }
 
 // ------------------------------------------
@@ -1033,21 +1199,57 @@ function buildDayTabs() {
     // Guests can visit previous 7 days (-7..-1), today (0), and tomorrow (+1).
     // Logged-in users can also access up to +3 days.
     const maxFutureOffset = currentUser ? 3 : 1;
+    const weatherCache = readWeatherCache();
     container.replaceChildren();
 
-    let todayBtn = null;
+    let activeBtn = null;
     for (let offset = -pastDays; offset <= maxFutureOffset; offset++) {
         const date = addDays(today, offset);
         const btn = document.createElement('button');
         btn.type = 'button';
-        const isToday = offset === 0;
-        btn.className = `day-tab ${offset === selectedDayOffset ? 'active' : ''}`;
-        if (isToday) {
-            btn.textContent = selectedDayOffset === 0 ? `• ${formatDayTabLabel(date)}` : 'Today';
-        } else {
-            btn.textContent = formatDayTabLabel(date);
+        const isActive = offset === selectedDayOffset;
+        btn.className = `day-tab ${isActive ? 'active' : ''}`;
+        btn.setAttribute('aria-pressed', String(isActive));
+
+        const dayNum = String(Number(date.slice(8, 10)));
+        const dayLabel = formatShortDayLabel(date, offset);
+        const bundle = forecastBundles[date] || weatherCache[date]?.bundle || null;
+
+        let icon = '☀️';
+        let primaryStat = '--°';
+        let secondaryStat = date.slice(5);
+        if (bundle?.daily) {
+            const code = Number(bundle.daily.weather_code?.[0] ?? 0);
+            const maxT = bundle.daily.temperature_2m_max?.[0];
+            const temps = (bundle.hourly?.temperature_2m || []).map(Number).filter(Number.isFinite);
+            const minT = temps.length ? Math.min(...temps) : null;
+            icon = weatherEmoji(code);
+            if (Number.isFinite(Number(maxT))) primaryStat = `${fmt(maxT, 0)}°`;
+            if (minT !== null && Number.isFinite(minT)) secondaryStat = `${fmt(minT, 0)}°`;
         }
-        if (isToday) todayBtn = btn;
+        if (latestPrediction?.date === date && Number.isFinite(Number(latestPrediction.total_daily_kwh))) {
+            primaryStat = `${fmt(latestPrediction.total_daily_kwh, 1)} kWh`;
+            if (bundle?.daily?.temperature_2m_max?.[0] != null) {
+                secondaryStat = `${fmt(bundle.daily.temperature_2m_max[0], 0)}°C`;
+            }
+        }
+
+        btn.innerHTML = `
+            <div class="day-tab-top">
+                <span class="day-tab-date">${escapeHtml(dayNum)}</span>
+                <span class="day-tab-label">${escapeHtml(dayLabel)}</span>
+            </div>
+            <div class="day-tab-body">
+                <div class="day-tab-icon-wrap">
+                    <span class="day-tab-icon" aria-hidden="true">${icon}</span>
+                </div>
+                <div class="day-tab-stats">
+                    <span class="day-tab-primary">${escapeHtml(primaryStat)}</span>
+                    <span class="day-tab-secondary">${escapeHtml(secondaryStat)}</span>
+                </div>
+            </div>
+        `;
+        if (isActive) activeBtn = btn;
         btn.addEventListener('click', async () => {
             selectedDayOffset = offset;
             buildDayTabs();
@@ -1060,9 +1262,10 @@ function buildDayTabs() {
         container.appendChild(btn);
     }
 
-    if (todayBtn && selectedDayOffset === 0) {
+    if (activeBtn) {
         requestAnimationFrame(() => {
-            container.scrollLeft = Math.max(0, todayBtn.offsetLeft - 8);
+            const targetLeft = activeBtn.offsetLeft - Math.max(0, (container.clientWidth - activeBtn.clientWidth) / 2);
+            container.scrollLeft = Math.max(0, targetLeft);
         });
     }
 }
@@ -1089,6 +1292,8 @@ function resetDashboardLoading() {
     }
     byId('loadingDashboardState')?.classList.remove('hidden');
     byId('guestEmptyState')?.classList.add('hidden');
+    byId('overviewCard')?.classList.add('hidden');
+    byId('forecastFolderGroup')?.classList.add('standalone');
     byId('dashboardResults')?.classList.add('hidden');
 }
 
@@ -1294,9 +1499,9 @@ async function loadAnalyticsView() {
         }
 
         if (analyticsTrendChartInstance) analyticsTrendChartInstance.destroy();
-        const isDark = document.documentElement.classList.contains('dark');
-        const tickColor = isDark ? '#94A3B8' : '#64748B';
-        const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+        const isLight = document.documentElement.classList.contains('light');
+        const tickColor = isLight ? '#535a80' : '#a5aac9';
+        const gridColor = isLight ? 'rgba(46, 49, 84, 0.10)' : 'rgba(165, 170, 201, 0.12)';
         analyticsTrendChartInstance = new Chart(canvas.getContext('2d'), {
             type: 'line',
             data: {
@@ -1304,12 +1509,13 @@ async function loadAnalyticsView() {
                 datasets: [{
                     label: 'Predicted Daily Energy (kWh)',
                     data: values,
-                    borderColor: isDark ? '#22C55E' : '#16A34A',
-                    backgroundColor: isDark ? 'rgba(34, 197, 94, 0.14)' : 'rgba(22, 163, 74, 0.10)',
-                    borderWidth: 2.25,
+                    borderColor: '#f5a623',
+                    backgroundColor: 'rgba(245, 166, 35, 0.16)',
+                    borderWidth: 2.5,
                     fill: true,
-                    tension: 0.3,
-                    pointRadius: 3.5
+                    tension: 0.36,
+                    pointRadius: 3.5,
+                    pointBackgroundColor: '#f5a623'
                 }]
             },
             options: {
@@ -1725,13 +1931,15 @@ async function applyAuthState() {
 
         byId('alertsSection')?.classList.add('hidden');
         byId('dashboardResults')?.classList.add('hidden');
+        byId('overviewCard')?.classList.add('hidden');
+        byId('forecastFolderGroup')?.classList.add('standalone');
         byId('loadingDashboardState')?.classList.add('hidden');
         byId('guestSystemCard')?.classList.remove('hidden');
         byId('guestEmptyState')?.classList.remove('hidden');
 
         selectedDayOffset = 0;
         buildDayTabs();
-        ensureForecastBundles().then(() => updateWeatherCard(todayPK())).catch(() => { });
+        ensureForecastBundles().then(() => { updateWeatherCard(todayPK()); buildDayTabs(); }).catch(() => { });
         if (currentView === 'profile' || currentView === 'admin') switchView('dashboard');
     }
 }
@@ -1811,20 +2019,28 @@ function setAuthModalMode(mode) {
 }
 
 function syncThemeButtonUI() {
-    const isDark = document.documentElement.classList.contains('dark');
+    const isLight = document.documentElement.classList.contains('light');
     const icon = byId('themeToggleIcon');
     const label = byId('themeToggleLabel');
     const mIcon = byId('mobileThemeIcon');
     const mLabel = byId('mobileThemeLabel');
-    if (icon) icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-500';
-    if (label) label.textContent = isDark ? 'Light' : 'Dark';
-    if (mIcon) mIcon.className = isDark ? 'fa-solid fa-sun w-4 text-center text-amber-400' : 'fa-solid fa-moon w-4 text-center text-indigo-500';
-    if (mLabel) mLabel.textContent = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    if (icon) icon.className = isLight ? 'fa-solid fa-moon text-[#3b5d7a]' : 'fa-solid fa-sun text-[#f5a623]';
+    if (label) label.textContent = isLight ? 'Dark' : 'Light';
+    if (mIcon) mIcon.className = isLight ? 'fa-solid fa-moon w-4 text-center text-[#3b5d7a]' : 'fa-solid fa-sun w-4 text-center text-[#f5a623]';
+    if (mLabel) mLabel.textContent = isLight ? 'Switch to Indigo Dark' : 'Switch to Light Mode';
 }
 
 function toggleTheme() {
-    const isDark = document.documentElement.classList.toggle('dark');
-    localStorage.setItem('solar_theme', isDark ? 'dark' : 'light');
+    const isCurrentlyLight = document.documentElement.classList.contains('light');
+    if (isCurrentlyLight) {
+        document.documentElement.classList.remove('light');
+        document.documentElement.classList.add('dark');
+        localStorage.setItem('solar_theme', 'dark');
+    } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        localStorage.setItem('solar_theme', 'light');
+    }
     syncThemeButtonUI();
     if (latestPrediction?.hourly) {
         renderChart(latestPrediction.hourly);
