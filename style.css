@@ -159,7 +159,9 @@ html.light body {
 .app-sidebar {
     width: 244px;
     flex-shrink: 0;
-    background: var(--bg-sidebar);
+    background:
+        radial-gradient(circle at 18% 8%, rgba(245, 166, 35, 0.08), transparent 36%),
+        linear-gradient(180deg, rgba(35, 38, 72, 0.90) 0%, rgba(24, 27, 53, 0.92) 55%, rgba(22, 26, 49, 0.94) 100%);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border-right: 1px solid var(--border-color);
@@ -170,6 +172,12 @@ html.light body {
     height: 100vh;
     z-index: 40;
     transition: width 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+html.light .app-sidebar {
+    background:
+        radial-gradient(circle at 18% 8%, rgba(245, 166, 35, 0.08), transparent 38%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(240, 243, 252, 0.92) 100%);
 }
 
 .app-sidebar.collapsed {
@@ -215,7 +223,9 @@ html.light body {
 }
 
 .site-header {
-    background: var(--bg-header);
+    background:
+        radial-gradient(circle at 82% 0%, rgba(245, 166, 35, 0.09), transparent 38%),
+        linear-gradient(90deg, rgba(31, 34, 66, 0.88) 0%, rgba(40, 43, 80, 0.84) 55%, rgba(31, 38, 66, 0.88) 100%);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border-bottom: 1px solid var(--border-color);
@@ -226,12 +236,22 @@ html.light body {
     transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
+html.light .site-header {
+    background:
+        radial-gradient(circle at 82% 0%, rgba(245, 166, 35, 0.08), transparent 40%),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.90) 0%, rgba(241, 244, 253, 0.88) 100%);
+}
+
 .site-footer {
-    background: var(--bg-header);
+    background: linear-gradient(90deg, rgba(27, 30, 58, 0.88) 0%, rgba(38, 41, 76, 0.84) 50%, rgba(27, 33, 59, 0.88) 100%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--border-color);
     color: var(--text-secondary);
+}
+
+html.light .site-footer {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 241, 251, 0.88) 100%);
 }
 
 /* Mobile drawer behavior (< 1024px) */
@@ -298,15 +318,15 @@ html.light body {
 }
 
 .sidebar-item:hover {
-    background-color: var(--bg-muted);
+    background: linear-gradient(90deg, rgba(64, 68, 112, 0.65) 0%, rgba(46, 49, 84, 0.35) 100%);
     color: var(--text-primary);
 }
 
 .sidebar-item.active {
-    background: linear-gradient(90deg, var(--accent-soft), rgba(245, 166, 35, 0.06));
+    background: linear-gradient(90deg, rgba(245, 166, 35, 0.22) 0%, rgba(127, 174, 142, 0.10) 100%);
     color: var(--accent-text);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.26);
 }
 
 .sidebar-item:focus-visible,
@@ -320,7 +340,9 @@ html.light body {
 
 /* ==================== SURFACES & CARDS ==================== */
 .card {
-    background: linear-gradient(180deg, rgba(56, 59, 98, 0.72) 0%, var(--bg-surface) 100%);
+    background:
+        radial-gradient(circle at 96% 4%, rgba(245, 166, 35, 0.07), transparent 42%),
+        linear-gradient(155deg, rgba(60, 64, 106, 0.78) 0%, rgba(44, 47, 81, 0.84) 58%, rgba(36, 40, 70, 0.88) 100%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid var(--border-color);
@@ -330,7 +352,9 @@ html.light body {
 }
 
 html.light .card {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 248, 253, 0.88) 100%);
+    background:
+        radial-gradient(circle at 96% 4%, rgba(245, 166, 35, 0.08), transparent 42%),
+        linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 245, 253, 0.90) 100%);
 }
 
 .card-hover:hover {
@@ -340,8 +364,9 @@ html.light .card {
 
 .hero-card {
     background:
-        radial-gradient(circle at 92% 18%, rgba(245, 166, 35, 0.14), transparent 44%),
-        linear-gradient(135deg, rgba(56, 59, 98, 0.88) 0%, rgba(43, 46, 79, 0.90) 100%);
+        radial-gradient(circle at 92% 18%, rgba(245, 166, 35, 0.18), transparent 44%),
+        radial-gradient(circle at 8% 85%, rgba(60, 110, 124, 0.18), transparent 46%),
+        linear-gradient(135deg, rgba(60, 64, 108, 0.90) 0%, rgba(43, 46, 79, 0.92) 100%);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border: 1px solid var(--border-color);
@@ -352,16 +377,20 @@ html.light .card {
 
 html.light .hero-card {
     background:
-        radial-gradient(circle at 92% 18%, rgba(245, 166, 35, 0.12), transparent 46%),
-        linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 243, 252, 0.94) 100%);
+        radial-gradient(circle at 92% 18%, rgba(245, 166, 35, 0.14), transparent 46%),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.97) 0%, rgba(238, 242, 252, 0.95) 100%);
 }
 
 .sub-tile {
-    background: var(--bg-subtle);
+    background: linear-gradient(145deg, rgba(44, 48, 84, 0.78) 0%, rgba(31, 35, 64, 0.78) 100%);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
+}
+
+html.light .sub-tile {
+    background: linear-gradient(145deg, rgba(250, 251, 255, 0.94) 0%, rgba(234, 238, 249, 0.90) 100%);
 }
 
 .card-amber,
@@ -384,11 +413,11 @@ html.light .hero-card {
     flex-shrink: 0;
 }
 
-.badge-green { background-color: var(--sage-soft); color: var(--sage-text); }
-.badge-amber { background-color: var(--amber-soft); color: var(--amber-text); }
-.badge-blue  { background-color: var(--blue-soft); color: var(--blue-text); }
-.badge-red   { background-color: var(--red-soft); color: var(--red-text); }
-.badge-slate { background-color: var(--bg-muted); color: var(--text-secondary); }
+.badge-green { background: linear-gradient(135deg, rgba(127, 174, 142, 0.28) 0%, rgba(60, 110, 124, 0.18) 100%); color: var(--sage-text); border: 1px solid rgba(127, 174, 142, 0.24); }
+.badge-amber { background: linear-gradient(135deg, rgba(245, 166, 35, 0.26) 0%, rgba(201, 155, 82, 0.14) 100%); color: var(--accent-text); border: 1px solid rgba(245, 166, 35, 0.26); }
+.badge-blue  { background: linear-gradient(135deg, rgba(94, 160, 230, 0.26) 0%, rgba(59, 93, 122, 0.18) 100%); color: var(--blue-text); border: 1px solid rgba(94, 160, 230, 0.22); }
+.badge-red   { background: linear-gradient(135deg, rgba(242, 109, 109, 0.26) 0%, rgba(160, 62, 62, 0.14) 100%); color: var(--red-text); border: 1px solid rgba(242, 109, 109, 0.24); }
+.badge-slate { background: linear-gradient(135deg, rgba(64, 68, 112, 0.55) 0%, rgba(44, 47, 81, 0.45) 100%); color: var(--text-secondary); border: 1px solid var(--border-color); }
 
 /* ==================== BUTTONS & INPUTS ==================== */
 .btn-primary {
@@ -421,18 +450,26 @@ html.light .btn-primary {
 }
 
 .btn-secondary {
-    background-color: var(--bg-surface);
+    background: linear-gradient(145deg, rgba(56, 59, 98, 0.84) 0%, rgba(42, 45, 78, 0.86) 100%);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
     font-weight: 500;
     border-radius: var(--radius-sm);
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background 0.15s ease, border-color 0.15s ease;
     cursor: pointer;
 }
 
+html.light .btn-secondary {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 241, 250, 0.92) 100%);
+}
+
 .btn-secondary:hover {
-    background-color: var(--bg-surface-elevated);
+    background: linear-gradient(145deg, rgba(68, 72, 118, 0.92) 0%, rgba(52, 55, 94, 0.92) 100%);
     border-color: var(--border-strong);
+}
+
+html.light .btn-secondary:hover {
+    background: linear-gradient(145deg, #ffffff 0%, #e4e8f6 100%);
 }
 
 .btn-ghost {
@@ -445,7 +482,7 @@ html.light .btn-primary {
 }
 
 .btn-ghost:hover {
-    background-color: var(--bg-muted);
+    background: linear-gradient(135deg, rgba(64, 68, 112, 0.55), rgba(44, 47, 81, 0.45));
     color: var(--text-primary);
 }
 
@@ -454,11 +491,15 @@ html.light .btn-primary {
     padding: 0.55rem 0.78rem;
     font-size: 0.85rem;
     color: var(--text-primary);
-    background-color: var(--bg-subtle);
+    background: linear-gradient(180deg, rgba(31, 34, 64, 0.82) 0%, rgba(39, 43, 76, 0.78) 100%);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+html.light .input-field {
+    background: linear-gradient(180deg, #ffffff 0%, #f3f5fc 100%);
 }
 
 .input-field::placeholder {
@@ -543,7 +584,7 @@ html.light .day-tabs-scroll-btn {
     padding: 12px 14px 14px;
     margin-bottom: 12px;
     border-radius: 14px;
-    background: var(--tab-inactive-bg);
+    background: linear-gradient(160deg, rgba(54, 58, 96, 0.82) 0%, rgba(42, 45, 78, 0.82) 100%);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--border-color);
@@ -554,19 +595,27 @@ html.light .day-tabs-scroll-btn {
     flex-direction: column;
     justify-content: space-between;
     gap: 10px;
-    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.16s ease, box-shadow 0.18s ease;
     user-select: none;
 }
 
+html.light .day-tab {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(235, 239, 250, 0.86) 100%);
+}
+
 .day-tab:hover:not(.active) {
-    background: var(--tab-inactive-hover);
+    background: linear-gradient(160deg, rgba(66, 70, 114, 0.90) 0%, rgba(50, 53, 90, 0.90) 100%);
     border-color: var(--border-strong);
     color: var(--text-primary);
     transform: translateY(-1px);
 }
 
+html.light .day-tab:hover:not(.active) {
+    background: linear-gradient(160deg, #ffffff 0%, #e4e8f7 100%);
+}
+
 .day-tab.active {
-    background: var(--tab-active-bg);
+    background: linear-gradient(180deg, rgba(68, 72, 116, 0.98) 0%, var(--tab-active-bg) 100%);
     border-color: var(--border-color);
     border-bottom-color: transparent;
     border-bottom-left-radius: 0;
@@ -741,11 +790,12 @@ html.light .day-tabs-scroll-btn {
 
 .hourly-header-strip {
     display: grid;
-    grid-template-columns: repeat(12, minmax(46px, 1fr));
+    grid-template-columns: repeat(17, minmax(46px, 1fr));
     gap: 4px;
     overflow-x: auto;
-    padding-bottom: 6px;
+    padding-bottom: 8px;
     border-bottom: 1px solid var(--grid-line);
+    scroll-behavior: smooth;
 }
 
 .hourly-strip-item {
@@ -756,12 +806,13 @@ html.light .day-tabs-scroll-btn {
     padding: 5px 2px;
     border-radius: 10px;
     text-align: center;
-    transition: background-color 0.15s ease;
+    background: linear-gradient(180deg, rgba(56, 59, 98, 0.24) 0%, rgba(29, 32, 59, 0.18) 100%);
+    transition: background 0.15s ease, transform 0.15s ease;
 }
 
 .hourly-strip-item.is-peak {
-    background: rgba(245, 166, 35, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.25);
+    background: linear-gradient(180deg, rgba(245, 166, 35, 0.24) 0%, rgba(201, 155, 82, 0.10) 100%);
+    box-shadow: inset 0 0 0 1px rgba(245, 166, 35, 0.34);
 }
 
 .hourly-strip-time {
@@ -840,17 +891,21 @@ html.light .day-tabs-scroll-btn {
     }
 
     .hourly-header-strip {
-        grid-template-columns: repeat(12, minmax(52px, 1fr));
+        grid-template-columns: repeat(17, minmax(48px, 1fr));
     }
 }
 
 /* Segmented toggle buttons (e.g. kWh / kW) */
 .seg-toggle {
     display: inline-flex;
-    background: var(--bg-subtle);
+    background: linear-gradient(135deg, rgba(31, 34, 64, 0.85) 0%, rgba(44, 47, 81, 0.80) 100%);
     padding: 2px;
     border-radius: 9999px;
     border: 1px solid var(--border-color);
+}
+
+html.light .seg-toggle {
+    background: linear-gradient(135deg, rgba(235, 239, 250, 0.94) 0%, rgba(226, 230, 244, 0.90) 100%);
 }
 
 .seg-btn {
@@ -866,13 +921,32 @@ html.light .day-tabs-scroll-btn {
 }
 
 .seg-btn.active {
-    background-color: var(--accent);
+    background: linear-gradient(135deg, var(--accent) 0%, #e08d10 100%);
     color: #181a30;
-    box-shadow: var(--shadow-sm);
+    box-shadow: 0 2px 10px rgba(245, 166, 35, 0.28);
 }
 
 html.light .seg-btn.active {
     color: #ffffff;
+}
+
+/* Table wrappers & sticky headers with subtle gradients */
+.table-wrap,
+.custom-scrollbar.border {
+    background: linear-gradient(180deg, rgba(35, 38, 69, 0.68) 0%, rgba(28, 31, 58, 0.74) 100%);
+}
+
+html.light .table-wrap,
+html.light .custom-scrollbar.border {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 244, 252, 0.90) 100%);
+}
+
+html.dark thead.bg-gray-50 {
+    background: linear-gradient(180deg, rgba(56, 59, 98, 0.92) 0%, rgba(44, 47, 81, 0.92) 100%) !important;
+}
+
+html.dark tbody tr:hover {
+    background: linear-gradient(90deg, rgba(68, 72, 118, 0.42) 0%, rgba(46, 49, 84, 0.26) 100%) !important;
 }
 
 /* ==================== STATUS BADGES & ALERTS ==================== */
@@ -887,12 +961,12 @@ html.light .seg-btn.active {
     white-space: nowrap;
 }
 
-.status-badge.peak   { background-color: var(--amber-soft); color: var(--amber-text); }
-.status-badge.active { background-color: var(--sage-soft); color: var(--sage-text); }
-.status-badge.info   { background-color: var(--blue-soft); color: var(--blue-text); }
-.status-badge.danger { background-color: var(--red-soft); color: var(--red-text); }
-.status-badge.low    { background-color: var(--bg-muted); color: var(--text-secondary); }
-.status-badge.night  { background-color: var(--bg-subtle); color: var(--text-muted); }
+.status-badge.peak   { background: linear-gradient(135deg, rgba(245, 166, 35, 0.26) 0%, rgba(201, 155, 82, 0.14) 100%); color: var(--amber-text); border: 1px solid rgba(245, 166, 35, 0.22); }
+.status-badge.active { background: linear-gradient(135deg, rgba(127, 174, 142, 0.26) 0%, rgba(60, 110, 124, 0.16) 100%); color: var(--sage-text); border: 1px solid rgba(127, 174, 142, 0.22); }
+.status-badge.info   { background: linear-gradient(135deg, rgba(94, 160, 230, 0.24) 0%, rgba(59, 93, 122, 0.16) 100%); color: var(--blue-text); border: 1px solid rgba(94, 160, 230, 0.20); }
+.status-badge.danger { background: linear-gradient(135deg, rgba(242, 109, 109, 0.24) 0%, rgba(160, 62, 62, 0.14) 100%); color: var(--red-text); border: 1px solid rgba(242, 109, 109, 0.22); }
+.status-badge.low    { background: linear-gradient(135deg, rgba(64, 68, 112, 0.56) 0%, rgba(44, 47, 81, 0.48) 100%); color: var(--text-secondary); border: 1px solid var(--border-color); }
+.status-badge.night  { background: linear-gradient(135deg, rgba(35, 38, 69, 0.72) 0%, rgba(27, 30, 56, 0.65) 100%); color: var(--text-muted); border: 1px solid var(--border-color); }
 
 .alert-banner {
     border-radius: var(--radius-md);
@@ -903,13 +977,13 @@ html.light .seg-btn.active {
     gap: 0.75rem;
     font-size: 0.83rem;
     line-height: 1.4;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
 }
 
-.alert-banner.warning { background-color: var(--amber-soft); border-color: rgba(245, 166, 35, 0.35); color: var(--amber-text); }
-.alert-banner.danger  { background-color: var(--red-soft); border-color: rgba(242, 109, 109, 0.35); color: var(--red-text); }
-.alert-banner.info    { background-color: var(--blue-soft); border-color: rgba(94, 160, 230, 0.30); color: var(--blue-text); }
+.alert-banner.warning { background: linear-gradient(135deg, rgba(245, 166, 35, 0.20) 0%, rgba(46, 49, 84, 0.65) 100%); border-color: rgba(245, 166, 35, 0.35); color: var(--amber-text); }
+.alert-banner.danger  { background: linear-gradient(135deg, rgba(242, 109, 109, 0.20) 0%, rgba(46, 49, 84, 0.65) 100%); border-color: rgba(242, 109, 109, 0.35); color: var(--red-text); }
+.alert-banner.info    { background: linear-gradient(135deg, rgba(94, 160, 230, 0.20) 0%, rgba(46, 49, 84, 0.65) 100%); border-color: rgba(94, 160, 230, 0.30); color: var(--blue-text); }
 
 /* ==================== THEME UTILITY OVERRIDES (INDIGO DARK DEFAULT) ==================== */
 html.dark .text-gray-900,
@@ -1015,7 +1089,7 @@ html.light .loader {
     padding: 0.75rem 0.9rem;
     border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
-    background: var(--bg-surface-elevated);
+    background: linear-gradient(145deg, rgba(62, 66, 110, 0.94) 0%, rgba(40, 43, 76, 0.94) 100%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     color: var(--text-primary);
