@@ -402,6 +402,14 @@ html.light .sub-tile {
     border-color: var(--border-color);
 }
 
+html.light .card-amber,
+html.light .card-teal,
+html.light .card-sky,
+html.light .card-emerald,
+html.light .card-indigo {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(242, 245, 253, 0.90) 100%);
+}
+
 .icon-badge {
     width: 2.1rem;
     height: 2.1rem;
@@ -441,6 +449,11 @@ html.light .sub-tile {
     background: linear-gradient(135deg, rgba(64, 68, 112, 0.55) 0%, rgba(44, 47, 81, 0.45) 100%);
     color: var(--text-secondary);
     border: 1px solid var(--border-color);
+}
+
+html.light .badge-slate {
+    background: linear-gradient(135deg, rgba(232, 236, 248, 0.92) 0%, rgba(220, 225, 242, 0.88) 100%);
+    color: var(--text-secondary);
 }
 
 /* ==================== BUTTONS & INPUTS ==================== */
@@ -1019,6 +1032,18 @@ html.dark tbody tr:hover {
     border: 1px solid rgba(165, 170, 201, 0.24);
 }
 
+html.light .status-badge.low {
+    background: linear-gradient(135deg, rgba(226, 231, 245, 0.94) 0%, rgba(214, 220, 238, 0.90) 100%);
+    color: #2f355c;
+    border: 1px solid rgba(46, 49, 84, 0.16);
+}
+
+html.light .status-badge.night {
+    background: linear-gradient(135deg, rgba(218, 223, 239, 0.92) 0%, rgba(206, 212, 232, 0.88) 100%);
+    color: #39406b;
+    border: 1px solid rgba(46, 49, 84, 0.18);
+}
+
 .alert-banner {
     border-radius: var(--radius-md);
     padding: 0.8rem 1rem;
@@ -1048,6 +1073,24 @@ html.dark tbody tr:hover {
     background: linear-gradient(135deg, rgba(94, 160, 230, 0.20) 0%, rgba(46, 49, 84, 0.65) 100%);
     border-color: rgba(94, 160, 230, 0.30);
     color: var(--blue-text);
+}
+
+html.light .alert-banner.warning {
+    background: linear-gradient(135deg, rgba(254, 243, 199, 0.94) 0%, rgba(255, 250, 235, 0.92) 100%);
+    border-color: rgba(217, 136, 15, 0.32);
+    color: #8a5104;
+}
+
+html.light .alert-banner.danger {
+    background: linear-gradient(135deg, rgba(254, 226, 226, 0.94) 0%, rgba(255, 242, 242, 0.92) 100%);
+    border-color: rgba(207, 61, 61, 0.30);
+    color: #8f2323;
+}
+
+html.light .alert-banner.info {
+    background: linear-gradient(135deg, rgba(219, 234, 254, 0.94) 0%, rgba(240, 246, 255, 0.92) 100%);
+    border-color: rgba(47, 116, 192, 0.28);
+    color: #1f4f85;
 }
 
 /* ==================== THEME UTILITY OVERRIDES (INDIGO DARK DEFAULT) ==================== */
@@ -1290,15 +1333,37 @@ html.light .loader {
     gap: 0.65rem;
     padding: 0.75rem 0.9rem;
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-color);
-    background: linear-gradient(145deg, rgba(62, 66, 110, 0.94) 0%, rgba(40, 43, 76, 0.94) 100%);
+    border: 1px solid rgba(165, 170, 201, 0.22);
+    background: linear-gradient(145deg, rgba(62, 66, 110, 0.96) 0%, rgba(40, 43, 76, 0.96) 100%);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    color: var(--text-primary);
+    color: #f4f6fb;
     box-shadow: var(--shadow-lg);
     font-size: 0.8125rem;
     line-height: 1.35;
     animation: toastIn 0.22s ease-out both;
+}
+
+.toast button {
+    color: #dce0f5;
+}
+
+.toast button:hover {
+    color: #ffffff;
+}
+
+html.light .toast {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.98) 0%, rgba(240, 243, 252, 0.96) 100%);
+    border-color: rgba(46, 49, 84, 0.16);
+    color: #1c2040;
+}
+
+html.light .toast button {
+    color: #535a80;
+}
+
+html.light .toast button:hover {
+    color: #1c2040;
 }
 
 .toast.toast-leaving {
