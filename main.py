@@ -130,6 +130,16 @@ def init_db() -> None:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS cached_predictions (
+                date TEXT NOT NULL,
+                capacity_kwp REAL NOT NULL,
+                inverter_kw REAL NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (date, capacity_kwp, inverter_kw)
+            );
             """
         )
 
@@ -738,13 +748,103 @@ def reference_model(df):
         raise HTTPException(status_code=500, detail=f"Unable to run trained model: {exc}") from exc
 
 
+def _cache_lookup(date_str: str, capacity_kwp: float, inverter_kw: float) -> Optional[dict]:
+    cap_key = round(float(capacity_kwp), 2)
+    inv_key = round(float(inverter_kw), 2)
+    with get_db() as conn:
+        row = conn.execute(
+            """
+            SELECT payload_json, updated_at
+            FROM cached_predictions
+            WHERE date = ? AND capacity_kwp = ? AND inverter_kw = ?
+            """,
+            (date_str, cap_key, inv_key),
+        ).fetchone()
+    if not row:
+        return None
+    try:
+        payload = json.loads(row["payload_json"])
+        payload["cached"] = True
+        payload["cached_at"] = row["updated_at"]
+        return payload
+    except (ValueError, TypeError):
+        return None
+
+
+def _cache_store(date_str: str, capacity_kwp: float, inverter_kw: float, payload: dict) -> None:
+    cap_key = round(float(capacity_kwp), 2)
+    inv_key = round(float(inverter_kw), 2)
+    now_iso = datetime.now(ZoneInfo(TZ)).isoformat()
+    to_store = {k: v for k, v in payload.items() if k not in ("cached", "cached_at")}
+    with get_db() as conn:
+        conn.execute(
+            """
+            INSERT INTO cached_predictions (date, capacity_kwp, inverter_kw, payload_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(date, capacity_kwp, inverter_kw) DO UPDATE SET
+                payload_json = excluded.payload_json,
+                updated_at = excluded.updated_at
+            """,
+            (date_str, cap_key, inv_key, json.dumps(to_store), now_iso, now_iso),
+        )
+
+
+@app.get("/api/predictions/cached")
+def get_cached_prediction(date: str, capacity_kwp: float = 5.0, inverter_kw: float = 5.0):
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="date must use YYYY-MM-DD format.") from exc
+    payload = _cache_lookup(date, capacity_kwp, inverter_kw)
+    if not payload:
+        raise HTTPException(status_code=404, detail="No cached prediction found for this date and system size.")
+    return payload
+
+
+@app.get("/api/predictions/cached/range")
+def get_cached_predictions_range(start_date: str, end_date: str, capacity_kwp: float = 5.0, inverter_kw: float = 5.0):
+    cap_key = round(float(capacity_kwp), 2)
+    inv_key = round(float(inverter_kw), 2)
+    with get_db() as conn:
+        rows = conn.execute(
+            """
+            SELECT date, payload_json, updated_at
+            FROM cached_predictions
+            WHERE date >= ? AND date <= ? AND capacity_kwp = ? AND inverter_kw = ?
+            ORDER BY date ASC
+            """,
+            (start_date, end_date, cap_key, inv_key),
+        ).fetchall()
+    results = {}
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+            payload["cached"] = True
+            payload["cached_at"] = row["updated_at"]
+            results[row["date"]] = payload
+        except (ValueError, TypeError):
+            continue
+    return {"predictions": results}
+
+
 @app.post("/api/predict")
 @app.post("/api/predict/tomorrow")
 def predict_solar(request: ForecastRequest = Body(...)):
     capacity_kwp = request.capacity_kwp
     inverter_kw = request.inverter_kw
+    try:
+        req_date = datetime.strptime(request.date, "%Y-%m-%d").date()
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Forecast date must use YYYY-MM-DD format.") from exc
+
+    # Past days are immutable: serve straight from SQLite without re-running the model
+    if req_date < today_pk():
+        cached = _cache_lookup(req_date.isoformat(), capacity_kwp, inverter_kw)
+        if cached is not None:
+            return cached
+
     df, outlook = forecast_from_client(request)
-    date = datetime.strptime(request.date, "%Y-%m-%d").date()
+    date = req_date
     reference = reference_model(df)
     physics = physics_estimate(df, capacity_kwp, inverter_kw)
     scale = capacity_kwp / REFERENCE_KWP
@@ -769,7 +869,7 @@ def predict_solar(request: ForecastRequest = Body(...)):
                 "physics_energy_kwh": round(float(physics[i]), 6),
             }
         )
-    return {
+    result = {
         "date": date.isoformat(),
         "timezone": TZ,
         "method": method,
@@ -780,6 +880,11 @@ def predict_solar(request: ForecastRequest = Body(...)):
         "hourly": hourly,
         "outlook": outlook,
     }
+    try:
+        _cache_store(date.isoformat(), capacity_kwp, inverter_kw, result)
+    except sqlite3.Error:
+        pass
+    return result
 
 
 @app.get("/")

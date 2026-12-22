@@ -286,7 +286,8 @@ function writeWeatherCache(cache) {
 }
 
 function weatherCacheTtlMs(dateStr) {
-    return dateStr < todayPK() ? 24 * 60 * 60 * 1000 : 15 * 60 * 1000;
+    // Past days are immutable: never re-fetch Open-Meteo for previous days
+    return dateStr < todayPK() ? Infinity : 15 * 60 * 1000;
 }
 
 function formatWeatherTimestamp(isoOrMs) {
@@ -478,16 +479,46 @@ function readPredictionCache() {
 
 function writePredictionCache(cache) {
     try {
+        const today = todayPK();
         const entries = Object.entries(cache)
-            .sort((a, b) => Number(b[1]?.fetchedAt || 0) - Number(a[1]?.fetchedAt || 0))
-            .slice(0, 45);
+            .sort((a, b) => {
+                // Keep past-day entries permanently prioritized before future entries
+                const dateA = a[0].split('|').pop() || '';
+                const dateB = b[0].split('|').pop() || '';
+                const pastA = dateA < today ? 1 : 0;
+                const pastB = dateB < today ? 1 : 0;
+                if (pastA !== pastB) return pastB - pastA;
+                return Number(b[1]?.fetchedAt || 0) - Number(a[1]?.fetchedAt || 0);
+            })
+            .slice(0, 120);
         localStorage.setItem(PREDICTION_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
     } catch (_) { }
 }
 
 function predictionCacheTtlMs(dateStr) {
-    // Past days are immutable and cached long-term (30 days); today/future refresh every 30 min
-    return dateStr < todayPK() ? 30 * 24 * 60 * 60 * 1000 : 30 * 60 * 1000;
+    // Past days are immutable and saved permanently; today/future refresh every 30 min
+    return dateStr < todayPK() ? Infinity : 30 * 60 * 1000;
+}
+
+async function fetchServerCachedPrediction(date, capacity, inverter) {
+    if (apiBlockedByClient || date >= todayPK()) return null;
+    try {
+        const params = new URLSearchParams({
+            date,
+            capacity_kwp: String(Number(capacity || 0).toFixed(2)),
+            inverter_kw: String(Number(inverter || 0).toFixed(2))
+        });
+        const res = await fetch(`${API_BASE}/api/predictions/cached?${params}`, {
+            headers: { Accept: 'application/json' }
+        });
+        if (!res.ok) return null;
+        const payload = await res.json();
+        if (payload && Array.isArray(payload.hourly)) {
+            saveCachedPrediction(date, capacity, inverter, payload);
+            return payload;
+        }
+    } catch (_) { }
+    return null;
 }
 
 function getCachedPrediction(date, capacity, inverter) {
@@ -513,6 +544,10 @@ async function apiPredict(date, capacity, inverter, { forceRefresh = false } = {
         const cached = getCachedPrediction(date, capacity, inverter);
         if (cached) {
             return cached;
+        }
+        const serverCached = await fetchServerCachedPrediction(date, capacity, inverter);
+        if (serverCached) {
+            return serverCached;
         }
     }
 
@@ -1402,10 +1437,12 @@ async function loadGuestDayForecast(date, { forceRefresh = false } = {}) {
         const inv = Number(byId('guestInverter')?.value || 5.0);
         const cons = Number(byId('guestConsumption')?.value || 12.0);
 
-        // Serve immediately from prediction cache when available (no weather/API call needed)
+        // Serve immediately from localStorage or server DB cache for past days (no Open-Meteo/model ping needed)
         if (!forceRefresh) {
-            const cachedPred = getCachedPrediction(date, cap, inv);
+            const cachedPred = getCachedPrediction(date, cap, inv)
+                || await fetchServerCachedPrediction(date, cap, inv);
             if (cachedPred) {
+                if (forecastBundles[date]) updateWeatherCard(date);
                 renderDashboard(cachedPred, cons);
                 return;
             }
@@ -1430,8 +1467,10 @@ async function loadLoggedInDayForecast(date, { forceRefresh = false } = {}) {
     resetDashboardLoading();
     try {
         if (!forceRefresh) {
-            const cachedPred = getCachedPrediction(date, currentUser.capacity_kwp, currentUser.inverter_kw);
+            const cachedPred = getCachedPrediction(date, currentUser.capacity_kwp, currentUser.inverter_kw)
+                || await fetchServerCachedPrediction(date, currentUser.capacity_kwp, currentUser.inverter_kw);
             if (cachedPred) {
+                if (forecastBundles[date]) updateWeatherCard(date);
                 renderDashboard(cachedPred, currentUser.daily_consumption_kwh);
                 return;
             }
