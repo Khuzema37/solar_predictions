@@ -64,7 +64,8 @@
             <div
                 class="sidebar-brand h-[60px] px-4 border-b border-gray-200 flex items-center justify-between gap-2 shrink-0">
                 <a href="#" id="brandLink" class="flex items-center gap-2.5 min-w-0">
-                    <span class="w-8 h-8 rounded-lg bg-[#f5a623] text-[#181a30] flex items-center justify-center shrink-0 shadow-sm">
+                    <span
+                        class="w-8 h-8 rounded-lg bg-[#f5a623] text-[#181a30] flex items-center justify-center shrink-0 shadow-sm">
                         <i class="fa-solid fa-sun text-sm"></i>
                     </span>
                     <div class="sidebar-brand-text min-w-0">
@@ -294,27 +295,86 @@
                                 <p id="loggedInSystemSummary" class="text-xs text-gray-500 font-medium"></p>
                             </div>
                             <div class="day-tabs-bar">
-                                <button type="button" id="dayTabsScrollLeft"
-                                    class="day-tabs-scroll-btn left"
+                                <button type="button" id="dayTabsScrollLeft" class="day-tabs-scroll-btn left"
                                     aria-label="Scroll days left" title="Previous days">
                                     <i class="fa-solid fa-chevron-left text-[11px]"></i>
                                 </button>
                                 <div id="dayTabsContainer" class="day-tabs-scroll no-scrollbar"></div>
-                                <button type="button" id="dayTabsScrollRight"
-                                    class="day-tabs-scroll-btn right"
+                                <button type="button" id="dayTabsScrollRight" class="day-tabs-scroll-btn right"
                                     aria-label="Scroll days right" title="Next days">
                                     <i class="fa-solid fa-chevron-right text-[11px]"></i>
                                 </button>
                             </div>
                         </div>
 
+                        <!-- Section B: Compact Weather Overview (Below generation graph, above Expected Daily Generation) -->
+                        <div id="weatherCard" class="card p-4 sm:p-5 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-3">
+                                    <div id="weatherCardIcon"
+                                        class="w-10 h-10 rounded-xl badge-blue flex items-center justify-center text-lg shrink-0">
+                                        🌤️
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <h3 class="text-sm font-semibold text-gray-900">Weather Overview</h3>
+                                            <span id="weatherCardDate" class="status-badge low tabular-nums">--</span>
+                                        </div>
+                                        <p id="weatherCardCondition" class="text-xs text-gray-500 mt-0.5">Loading
+                                            weather
+                                            data...</p>
+                                    </div>
+                                </div>
+                                <span id="weatherUpdatedLabel" class="text-[11px] text-gray-500 tabular-nums">Updated:
+                                    --</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">
+                                <div class="sub-tile p-2.5">
+                                    <p class="text-[11px] text-gray-500 flex items-center gap-1"><i
+                                            class="fa-solid fa-temperature-high text-amber-500"></i> Max Temp</p>
+                                    <p id="weatherCardTemp"
+                                        class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
+                                        -- °C</p>
+                                </div>
+                                <div class="sub-tile p-2.5">
+                                    <p class="text-[11px] text-gray-500 flex items-center gap-1"><i
+                                            class="fa-solid fa-cloud text-slate-400"></i> Clouds</p>
+                                    <p id="weatherCardClouds"
+                                        class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
+                                </div>
+                                <div class="sub-tile p-2.5">
+                                    <p class="text-[11px] text-gray-500 flex items-center gap-1"><i
+                                            class="fa-solid fa-cloud-rain text-indigo-500"></i> Rain</p>
+                                    <p id="weatherCardPrecip"
+                                        class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
+                                </div>
+                                <div class="sub-tile p-2.5">
+                                    <p class="text-[11px] text-gray-500 flex items-center gap-1"><i
+                                            class="fa-solid fa-sun text-amber-500"></i> Peak GTI</p>
+                                    <p id="weatherCardIrradiance"
+                                        class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
+                                </div>
+                            </div>
+
+                            <p id="weatherImpactSummary" class="text-xs text-gray-600 flex items-start gap-2 pt-0.5">
+                                <i class="fa-solid fa-circle-info text-[#3B82F6] mt-0.5 shrink-0"></i>
+                                <span>Fetching meteorological conditions to assess solar generation impact.</span>
+                            </p>
+                        </div>
+
+
                         <!-- Seamless Overview Chart Card (merges with active day tab above) -->
                         <div id="overviewCard" class="hidden overview-card">
                             <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
                                 <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                                    <h3 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">Overview</h3>
-                                    <span id="hourlyPeakBadge" class="status-badge peak tabular-nums hidden">Peak: --</span>
-                                    <span id="hourlyChartSubtitle" class="text-xs text-gray-500 hidden sm:inline">Predicted energy per hour (kWh, PKT)</span>
+                                    <h3 class="text-base sm:text-lg font-bold tracking-tight text-gray-900">Overview
+                                    </h3>
+                                    <span id="hourlyPeakBadge" class="status-badge peak tabular-nums hidden">Peak:
+                                        --</span>
+                                    <span id="hourlyChartSubtitle"
+                                        class="text-xs text-gray-500 hidden sm:inline">Predicted energy per hour (kWh,
+                                        PKT)</span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <div class="seg-toggle" role="group" aria-label="Chart unit toggle">
@@ -330,65 +390,19 @@
                             </div>
 
                             <div class="overview-chart-inner">
-                                <div id="hourlyHeaderStrip" class="hourly-header-strip no-scrollbar" aria-label="Hourly solar forecast strip"></div>
+                                <div id="hourlyHeaderStrip" class="hourly-header-strip no-scrollbar"
+                                    aria-label="Hourly solar forecast strip"></div>
                                 <div class="relative w-full h-[250px] sm:h-[268px]">
                                     <canvas id="hourlyYieldChart"></canvas>
                                 </div>
                                 <div id="overviewHatchSummary" class="overview-hatch-strip">
-                                    <span class="overview-hatch-pill"><i class="fa-solid fa-sun text-[#f5a623]"></i> Peak: --</span>
+                                    <span class="overview-hatch-pill"><i class="fa-solid fa-sun text-[#f5a623]"></i>
+                                        Peak: --</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Section B: Compact Weather Overview (Below generation graph, above Expected Daily Generation) -->
-                    <div id="weatherCard" class="card p-4 sm:p-5 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-3">
-                                <div id="weatherCardIcon"
-                                    class="w-10 h-10 rounded-xl badge-blue flex items-center justify-center text-lg shrink-0">
-                                    🌤️
-                                </div>
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <h3 class="text-sm font-semibold text-gray-900">Weather Overview</h3>
-                                        <span id="weatherCardDate" class="status-badge low tabular-nums">--</span>
-                                    </div>
-                                    <p id="weatherCardCondition" class="text-xs text-gray-500 mt-0.5">Loading weather
-                                        data...</p>
-                                </div>
-                            </div>
-                            <span id="weatherUpdatedLabel" class="text-[11px] text-gray-500 tabular-nums">Updated: --</span>
-                        </div>
-
-                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-2">
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-temperature-high text-amber-500"></i> Max Temp</p>
-                                <p id="weatherCardTemp" class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">
-                                    -- °C</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud text-slate-400"></i> Clouds</p>
-                                <p id="weatherCardClouds"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">--%</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-cloud-rain text-indigo-500"></i> Rain</p>
-                                <p id="weatherCardPrecip"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- mm</p>
-                            </div>
-                            <div class="sub-tile p-2.5">
-                                <p class="text-[11px] text-gray-500 flex items-center gap-1"><i class="fa-solid fa-sun text-amber-500"></i> Peak GTI</p>
-                                <p id="weatherCardIrradiance"
-                                    class="text-sm font-semibold text-gray-900 mt-0.5 tabular-nums">-- W/m²</p>
-                            </div>
-                        </div>
-
-                        <p id="weatherImpactSummary" class="text-xs text-gray-600 flex items-start gap-2 pt-0.5">
-                            <i class="fa-solid fa-circle-info text-[#3B82F6] mt-0.5 shrink-0"></i>
-                            <span>Fetching meteorological conditions to assess solar generation impact.</span>
-                        </p>
-                    </div>
 
                     <!-- Guest Waiting State -->
                     <div id="guestEmptyState" class="card p-10 text-center">
@@ -537,7 +551,8 @@
                             <div>
                                 <h3 class="text-sm font-semibold text-gray-900">Solar Insights</h3>
                             </div>
-                            <div id="solarInsightsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+                            <div id="solarInsightsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            </div>
                         </div>
 
                         <!-- Section H: Appliance Scheduling Recommendations -->
@@ -898,24 +913,30 @@
                     <div class="card p-6 space-y-4">
                         <div>
                             <h3 class="text-base font-semibold text-gray-900">Model &amp; Evaluation Methodology</h3>
-                            <p class="text-xs text-gray-500 mt-0.5">Transparency on training target, splits, and metric interpretation</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Transparency on training target, splits, and metric
+                                interpretation</p>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-gray-600">
                             <div class="sub-tile p-3.5 space-y-1">
                                 <p class="font-semibold text-gray-900">Training Target</p>
-                                <p>Physics-estimated energy (<code class="text-[11px]">estimated_energy_kwh</code>) for a 5.0 kWp / 5.0 kW south-facing reference array (tilt 30°, azimuth 0°, PR 0.85, NOCT 45°C).</p>
+                                <p>Physics-estimated energy (<code class="text-[11px]">estimated_energy_kwh</code>) for
+                                    a 5.0 kWp / 5.0 kW south-facing reference array (tilt 30°, azimuth 0°, PR 0.85, NOCT
+                                    45°C).</p>
                             </div>
                             <div class="sub-tile p-3.5 space-y-1">
                                 <p class="font-semibold text-gray-900">Dataset &amp; Split</p>
-                                <p>2020–2025 hourly Bahawalpur weather data (52,608 rows) using a random 80/20 split: 37,877 train, 4,209 validation, and 10,522 test records.</p>
+                                <p>2020–2025 hourly Bahawalpur weather data (52,608 rows) using a random 80/20 split:
+                                    37,877 train, 4,209 validation, and 10,522 test records.</p>
                             </div>
                             <div class="sub-tile p-3.5 space-y-1">
                                 <p class="font-semibold text-gray-900">Hourly Test Metrics</p>
-                                <p class="tabular-nums">MAE: <strong>0.0033 kWh</strong> &middot; RMSE: <strong>0.0062 kWh</strong> &middot; R²: <strong>0.99997</strong></p>
+                                <p class="tabular-nums">MAE: <strong>0.0033 kWh</strong> &middot; RMSE: <strong>0.0062
+                                        kWh</strong> &middot; R²: <strong>0.99997</strong></p>
                             </div>
                             <div class="sub-tile p-3.5 space-y-1">
                                 <p class="font-semibold text-gray-900">Daily Evaluation Metrics</p>
-                                <p class="tabular-nums">MAE: <strong>0.0311 kWh</strong> &middot; RMSE: <strong>0.0405 kWh</strong> &middot; R²: <strong>0.99983</strong></p>
+                                <p class="tabular-nums">MAE: <strong>0.0311 kWh</strong> &middot; RMSE: <strong>0.0405
+                                        kWh</strong> &middot; R²: <strong>0.99983</strong></p>
                             </div>
                         </div>
                         <div class="alert-banner warning">
