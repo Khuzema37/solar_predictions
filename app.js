@@ -286,8 +286,8 @@ function writeWeatherCache(cache) {
 }
 
 function weatherCacheTtlMs(dateStr) {
-    // Past days are immutable: never re-fetch Open-Meteo for previous days
-    return dateStr < todayPK() ? Infinity : 15 * 60 * 1000;
+    // Only previous days are stored permanently; today/tomorrow/future are not cached
+    return dateStr < todayPK() ? Infinity : 0;
 }
 
 function formatWeatherTimestamp(isoOrMs) {
@@ -522,16 +522,18 @@ async function fetchServerCachedPrediction(date, capacity, inverter) {
 }
 
 function getCachedPrediction(date, capacity, inverter) {
+    // Only previous days are stored/served from cache; today/tomorrow/future always fetch fresh
+    if (date >= todayPK()) return null;
     const cache = readPredictionCache();
     const key = predictionCacheKey(date, capacity, inverter);
     const entry = cache[key];
     if (!entry || !entry.payload) return null;
-    const age = Date.now() - Number(entry.fetchedAt || 0);
-    if (age >= predictionCacheTtlMs(date)) return null;
     return entry.payload;
 }
 
 function saveCachedPrediction(date, capacity, inverter, payload) {
+    // Only save previous days; never cache today, tomorrow, or future days
+    if (date >= todayPK()) return;
     if (!payload || !Array.isArray(payload.hourly)) return;
     const cache = readPredictionCache();
     const key = predictionCacheKey(date, capacity, inverter);

@@ -880,10 +880,12 @@ def predict_solar(request: ForecastRequest = Body(...)):
         "hourly": hourly,
         "outlook": outlook,
     }
-    try:
-        _cache_store(date.isoformat(), capacity_kwp, inverter_kw, result)
-    except sqlite3.Error:
-        pass
+    # Only store previous days (immutable records), never today/tomorrow/future days
+    if date < today_pk():
+        try:
+            _cache_store(date.isoformat(), capacity_kwp, inverter_kw, result)
+        except sqlite3.Error:
+            pass
     return result
 
 
